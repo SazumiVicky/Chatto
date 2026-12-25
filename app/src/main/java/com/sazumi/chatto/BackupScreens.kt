@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,8 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,34 +79,51 @@ fun BackupScreen(sazumi_nav: Nav) {
         RestoreForm({ sazumi_restoring = false }, null) { sazumi_nav.home() }
         return
     }
-    Page("Back up your chats", { sazumi_nav.back() }, "Your chats live only on this phone. Save a locked file to move them to a new one.") {
-        Row(
-            Modifier.padding(top = 22.dp).fillMaxWidth().background(sazumi_cream, RoundedCornerShape(28.dp)).padding(20.dp, 22.dp),
-            Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-        ) {
-            Glyph(Icons.sazumi_save, 40.dp)
-            Column(Modifier.weight(1f)) {
-                val sazumi_at = sazumi_last?.toLongOrNull()
-                Txt(if (sazumi_busy) "Saving…" else if (sazumi_at != null) "Backup saved" else "No backup yet", sazumi_size = 18, sazumi_weight = 800)
-                Txt(
-                    if (sazumi_at != null) "${dayOf(sazumi_at)}, ${hourOf(sazumi_at)}" else "Chats, contacts and photos",
-                    sazumi_size = 15, sazumi_color = sazumi_soft,
-                )
-            }
+    val sazumi_at = sazumi_last?.toLongOrNull()
+    Page("Back up your chats", { sazumi_nav.back() }, sazumi_cards = true, sazumi_head = {
+        FileHead(
+            Icons.sazumi_save, if (sazumi_busy) "Saving…" else if (sazumi_at != null) "Backup saved" else "No backup yet",
+            if (sazumi_at != null) "${dayOf(sazumi_at)}, ${hourOf(sazumi_at)}" else "",
+        )
+    }) {
+        FileNote("Your chats live only on this phone. Save a locked file to move them to a new one.")
+        PasswordCard(sazumi_password, "At least 8 characters", "Keep it somewhere safe. Without it nobody can open the file, not even us.") {
+            if (!sazumi_busy) sazumi_password = it
         }
-        Txt("Backup password", Modifier.padding(top = 24.dp), sazumi_weight = 700)
-        Field(
-            sazumi_password, "At least 8 characters", Modifier.fillMaxWidth().padding(top = 8.dp), "Backup password",
-            sazumi_keyboard = sazumi_password_keys, sazumi_mask = PasswordVisualTransformation(),
-        ) { if (!sazumi_busy) sazumi_password = it }
-        Txt("Keep it somewhere safe. Without it nobody can open the file, not even us.", Modifier.padding(top = 10.dp), 14, sazumi_color = sazumi_soft)
-        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), 15, 700, sazumi_wine)
+        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, sazumi_size = 14, sazumi_weight = 600, sazumi_color = sazumi_wine)
         Spacer(Modifier.weight(1f))
-        MainButton("Save backup file", Modifier.padding(top = 24.dp), sazumi_ready = sazumi_password.length >= 8 && !sazumi_busy) { sazumi_picker.launch("chatto-backup.chatto") }
-        Box(Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 48.dp).tap { if (!sazumi_busy) sazumi_restoring = true }, Alignment.Center) {
-            Txt("Restore from a file", sazumi_weight = 700)
+        MainButton("Save backup file", sazumi_ready = sazumi_password.length >= 8 && !sazumi_busy) { sazumi_picker.launch("chatto-backup.chatto") }
+        SoftButton("Restore from a file", sazumi_color = sazumi_berry, sazumi_fill = Color.White) { if (!sazumi_busy) sazumi_restoring = true }
+    }
+}
+
+@Composable
+private fun FileHead(sazumi_icon: ImageVector, sazumi_title: String, sazumi_text: String) = Head {
+    Box(Modifier.size(84.dp).background(Color.White, CircleShape), Alignment.Center) { Glyph(sazumi_icon, 40.dp, sazumi_color = sazumi_berry) }
+    Txt(sazumi_title, Modifier.padding(top = 12.dp), 22, 800, sazumi_spacing = -.02f, sazumi_align = TextAlign.Center, sazumi_lines = 2)
+    if (sazumi_text.isNotEmpty()) Txt(sazumi_text, Modifier.padding(top = 2.dp), sazumi_weight = 600, sazumi_align = TextAlign.Center)
+}
+
+@Composable
+private fun FileNote(sazumi_text: String) = Card {
+    Row(Modifier.padding(vertical = 14.dp), Arrangement.spacedBy(14.dp)) {
+        Glyph(Icons.sazumi_chats, 22.dp, sazumi_color = sazumi_berry)
+        Column(Modifier.weight(1f)) {
+            Txt("Chats, contacts and photos", sazumi_weight = 700)
+            Txt(sazumi_text, Modifier.padding(top = 2.dp), 14, sazumi_color = sazumi_quiet)
         }
     }
+}
+
+@Composable
+private fun PasswordCard(sazumi_password: String, sazumi_hint: String, sazumi_text: String, sazumi_change: (String) -> Unit) = Card {
+    Txt("Backup password", Modifier.padding(top = 14.dp, bottom = 8.dp), sazumi_weight = 700)
+    Field(
+        sazumi_password, sazumi_hint, Modifier.fillMaxWidth(), "Backup password",
+        sazumi_keyboard = sazumi_password_keys, sazumi_mask = PasswordVisualTransformation(), sazumi_change = sazumi_change,
+    )
+    if (sazumi_text.isNotEmpty()) Txt(sazumi_text, Modifier.padding(top = 10.dp), 14, sazumi_color = sazumi_soft)
+    Spacer(Modifier.height(14.dp))
 }
 
 @Composable
@@ -172,30 +189,20 @@ private fun RestoreForm(sazumi_back: (() -> Unit)?, sazumi_enter: (suspend () ->
     }
 
     if (sazumi_back != null) androidx.activity.compose.BackHandler(onBack = sazumi_back)
-    Page("Restore your chats", sazumi_back, "New phone? Choose the backup file from your old one.") {
-        Column(
-            Modifier.padding(top = 22.dp).fillMaxWidth().tap("Choose backup file") { if (!sazumi_busy) sazumi_picker.launch(arrayOf("*/*")) }
-                .clip(RoundedCornerShape(28.dp)).background(sazumi_cream).heightIn(min = 180.dp).padding(16.dp),
-            Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
-        ) {
-            Glyph(Icons.sazumi_load, 42.dp)
-            Txt(sazumi_name, Modifier.widthIn(max = 300.dp), 18, 800, sazumi_lines = 1)
-            Txt("Chats, contacts and photos", sazumi_size = 15, sazumi_color = sazumi_soft, sazumi_align = TextAlign.Center)
+    Page("Restore your chats", sazumi_back, sazumi_cards = true, sazumi_head = {
+        Box(Modifier.background(sazumi_top).tap("Choose backup file") { if (!sazumi_busy) sazumi_picker.launch(arrayOf("*/*")) }) {
+            FileHead(Icons.sazumi_load, sazumi_name, "")
         }
-        Txt("Backup password", Modifier.padding(top = 24.dp), sazumi_weight = 700)
-        Field(
-            sazumi_password, "The one you made for this file", Modifier.fillMaxWidth().padding(top = 8.dp), "Backup password",
-            sazumi_keyboard = sazumi_password_keys, sazumi_mask = PasswordVisualTransformation(),
-        ) { if (!sazumi_busy) sazumi_password = it }
-        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), 15, 700, sazumi_wine)
+    }) {
+        FileNote("New phone? Choose the backup file from your old one.")
+        PasswordCard(sazumi_password, "The one you made for this file", "") { if (!sazumi_busy) sazumi_password = it }
+        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, sazumi_size = 14, sazumi_weight = 600, sazumi_color = sazumi_wine)
         Spacer(Modifier.weight(1f))
-        MainButton(if (sazumi_busy) "Please wait…" else "Restore chats", Modifier.padding(top = 24.dp), sazumi_ready = !sazumi_busy && sazumi_uri != null && sazumi_password.length >= 8) {
+        MainButton(if (sazumi_busy) "Please wait…" else "Restore chats", sazumi_ready = !sazumi_busy && sazumi_uri != null && sazumi_password.length >= 8) {
             run(true)
         }
         if (sazumi_enter != null) {
-            Box(Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 48.dp).tap(sazumi_enabled = !sazumi_busy) { run(false) }, Alignment.Center) {
-                Txt("Start without old chats", sazumi_weight = 700)
-            }
+            SoftButton("Start without old chats", sazumi_color = sazumi_berry, sazumi_fill = Color.White) { run(false) }
         }
     }
 }

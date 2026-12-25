@@ -72,9 +72,13 @@ android {
         buildConfig = true
     }
 
+    androidResources {
+        localeFilters += "en"
+    }
+
     packaging {
         resources {
-            excludes += setOf("libsignal_jni*.dylib", "signal_jni*.dll", "libsignal_jni*.so", "META-INF/{AL2.0,LGPL2.1}")
+            excludes += setOf("libsignal_jni*.dylib", "signal_jni*.dll", "libsignal_jni*.so", "META-INF/{AL2.0,LGPL2.1}", "META-INF/androidx/**", "DebugProbesKt.bin", "**/*.proto")
         }
         jniLibs {
             useLegacyPackaging = true

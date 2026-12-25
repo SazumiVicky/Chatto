@@ -10,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -18,13 +17,13 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +40,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -99,17 +99,15 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             CompositionLocalProvider(LocalEngine provides sazumi_engine) {
-                Box(Modifier.fillMaxSize().background(sazumi_paper), Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
-                        val sazumi_stage by sazumi_engine.sazumi_stage.collectAsStateWithLifecycle()
-                        when (sazumi_stage) {
-                            Stage.Loading -> Unit
-                            Stage.SignIn -> SignInFlow()
-                            Stage.Restore -> RestoreScreen()
-                            Stage.Profile -> EditScreen(null) {}
-                            Stage.Elsewhere -> ElsewhereScreen()
-                            Stage.Home -> CallFrame { Home(sazumi_wanted) { sazumi_wanted = "" } }
-                        }
+                Box(Modifier.fillMaxSize().background(sazumi_paper)) {
+                    val sazumi_stage by sazumi_engine.sazumi_stage.collectAsStateWithLifecycle()
+                    when (sazumi_stage) {
+                        Stage.Loading -> Unit
+                        Stage.SignIn -> SignInFlow()
+                        Stage.Restore -> RestoreScreen()
+                        Stage.Profile -> EditScreen(null) {}
+                        Stage.Elsewhere -> ElsewhereScreen()
+                        Stage.Home -> CallFrame { Home(sazumi_wanted) { sazumi_wanted = "" } }
                     }
                 }
             }
@@ -149,8 +147,8 @@ private fun Home(sazumi_wanted: String, sazumi_handled: () -> Unit) {
         Modifier.fillMaxSize(),
         transitionSpec = {
             val sazumi_way = if (initialState in sazumi_tabs && targetState in sazumi_tabs) 0 else sazumi_nav.sazumi_way
-            (fadeIn(tween(220, easing = sazumi_smooth)) + slideInHorizontally(tween(340, easing = sazumi_smooth)) { it / 8 * sazumi_way })
-                .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(340, easing = sazumi_smooth)) { -it / 16 * sazumi_way })
+            (fadeIn(calm()) + slideInHorizontally(calm()) { it / 8 * sazumi_way })
+                .togetherWith(fadeOut(quick()) + slideOutHorizontally(calm()) { -it / 16 * sazumi_way })
         },
         label = "screen",
     ) { sazumi_screen ->
@@ -180,6 +178,7 @@ private fun Screen(sazumi_screen: String, sazumi_nav: Nav) {
         "close" -> CloseFriendsScreen(sazumi_nav)
         "backup" -> BackupScreen(sazumi_nav)
         "blocked" -> BlockedScreen(sazumi_nav)
+        "about" -> AboutScreen(sazumi_nav)
     }
 }
 
@@ -189,17 +188,19 @@ private fun ElsewhereScreen() {
     val sazumi_scope = rememberCoroutineScope()
     var sazumi_busy by remember { mutableStateOf(false) }
     var sazumi_problem by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
-        Spacer(Modifier.weight(1f))
-        Avatar("", "", "cat:sunrise", 96.dp, 30)
-        Txt("Chatto is now on another phone", Modifier.padding(top = 20.dp), 32, 800, sazumi_line_height = 1.1f, sazumi_spacing = -.04f)
-        Txt(
-            "Your account works on one phone at a time. Nothing is sent from this phone until you move it back here.",
-            Modifier.padding(top = 10.dp),
-            sazumi_color = sazumi_soft,
-        )
-        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), sazumi_weight = 700, sazumi_color = sazumi_wine)
-        Spacer(Modifier.weight(1f))
+    Page("Chatto", null, sazumi_tall = true, sazumi_head = {
+        Head {
+            Box(Modifier.size(104.dp).background(Color.White, CircleShape), Alignment.Center) {
+                Glyph(Icons.sazumi_phone, 44.dp, sazumi_color = sazumi_berry)
+            }
+            Txt("Chatto is now on another phone", Modifier.padding(top = 16.dp), 22, 800, sazumi_spacing = -.02f, sazumi_align = TextAlign.Center)
+            Txt(
+                "Your account works on one phone at a time. Nothing is sent from this phone until you move it back here.",
+                Modifier.padding(top = 6.dp).widthIn(max = 420.dp), sazumi_align = TextAlign.Center,
+            )
+        }
+    }) {
+        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(bottom = 12.dp), 14, 600, sazumi_wine)
         MainButton("Use Chatto here", sazumi_ready = !sazumi_busy) {
             sazumi_busy = true
             sazumi_scope.launch {

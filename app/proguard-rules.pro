@@ -14,3 +14,13 @@
 -keep,includedescriptorclasses class com.sazumi.chatto.**$$serializer { *; }
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
+-repackageclasses
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+-assumenosideeffects class kotlin.jvm.internal.Intrinsics {
+    public static void checkNotNullParameter(...);
+    public static void checkNotNullExpressionValue(...);
+}

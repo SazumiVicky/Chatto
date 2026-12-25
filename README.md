@@ -2,7 +2,7 @@
 
 Chatto is a simple chat app for Android with end-to-end encryption. Sign in with your email and a 6-digit code, find friends by username, call them, and share messages, photos, videos, voice messages and stories that disappear after 24 hours. Photos and videos can also be sent to be viewed only once.
 
-[![Download Chatto.apk](https://img.shields.io/badge/Download-Chatto.apk-C2345F?style=for-the-badge)](https://github.com/SazumiVicky/Chatto/releases/latest/download/Chatto.apk)
+[![Download Chatto.apk](https://img.shields.io/badge/Download-Chatto.apk-1F5562?style=for-the-badge)](https://github.com/SazumiVicky/Chatto/releases/latest/download/Chatto.apk)
 
 ## Install
 
@@ -58,4 +58,4 @@ Every push to `main` runs the tests, builds the app and publishes a release.
 
 ## License
 
-Chatto is free software under the [GNU AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html).
+Chatto is free software under the [GNU AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). The emoji come from [Twemoji](https://github.com/jdecked/twemoji) and are used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

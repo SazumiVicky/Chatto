@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,17 +153,17 @@ fun UpdateCard(sazumi_modifier: Modifier = Modifier) {
     val sazumi_shown = sazumi_update ?: return
     val sazumi_busy = sazumi_shown.sazumi_progress >= 0
     val sazumi_version = sazumi_shown.sazumi_tag.substringBefore('-').removePrefix("v")
-    val sazumi_done = animateFloatAsState(sazumi_shown.sazumi_progress.coerceAtLeast(0) / 100f, tween(300), label = "progress")
+    val sazumi_done = animateFloatAsState(sazumi_shown.sazumi_progress.coerceAtLeast(0) / 100f, calm(), label = "progress")
     Column(
-        sazumi_modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).sea().padding(14.dp),
+        sazumi_modifier.fillMaxWidth().background(sazumi_cream, RoundedCornerShape(18.dp)).padding(14.dp),
         Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp).background(Color.White, CircleShape), Alignment.Center) {
-                Glyph(Icons.sazumi_down, 24.dp, sazumi_color = sazumi_berry)
+            Box(Modifier.size(44.dp).background(Color.White, CircleShape), Alignment.Center) {
+                Glyph(Icons.sazumi_down, 23.dp, sazumi_color = sazumi_berry)
             }
             Column(Modifier.weight(1f)) {
-                Txt("Chatto $sazumi_version is ready", sazumi_weight = 800)
+                Txt("Chatto $sazumi_version is ready", sazumi_weight = 700)
                 Txt(
                     sazumi_shown.sazumi_problem.ifEmpty {
                         if (sazumi_busy) "Downloading, ${sazumi_shown.sazumi_progress}%" else "Your chats stay on this phone."
@@ -175,10 +174,10 @@ fun UpdateCard(sazumi_modifier: Modifier = Modifier) {
             if (!sazumi_busy) {
                 Box(
                     Modifier.tap { sazumi_engine.act { sazumi_engine.sazumi_updates.install() } }
-                        .clip(RoundedCornerShape(24.dp)).background(sazumi_berry).heightIn(min = 48.dp).padding(horizontal = 18.dp),
+                        .background(sazumi_berry, RoundedCornerShape(14.dp)).heightIn(min = 44.dp).padding(horizontal = 16.dp),
                     Alignment.Center,
                 ) {
-                    Txt(if (sazumi_shown.sazumi_problem.isEmpty()) "Update" else "Retry", sazumi_weight = 800, sazumi_color = Color.White, sazumi_lines = 1)
+                    Txt(if (sazumi_shown.sazumi_problem.isEmpty()) "Update" else "Retry", sazumi_weight = 700, sazumi_color = Color.White, sazumi_lines = 1)
                 }
             }
         }

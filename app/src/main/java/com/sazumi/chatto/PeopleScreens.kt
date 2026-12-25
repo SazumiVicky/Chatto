@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,18 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -112,43 +106,45 @@ fun NewChatScreen(sazumi_nav: Nav) {
 
     Page("New chat", { sazumi_nav.back() }, "Type your friend’s exact username.") {
         Field(
-            sazumi_username, "username", Modifier.fillMaxWidth().padding(top = 22.dp), "Username",
+            sazumi_username, "username", Modifier.fillMaxWidth(), "Username",
             sazumi_keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Search, autoCorrectEnabled = false),
             sazumi_actions = KeyboardActions { search() },
+            sazumi_start = { IconButton(Icons.sazumi_search, "Find", sazumi_size = 20.dp, sazumi_color = sazumi_quiet) { search() } },
         ) {
             sazumi_username = it.trim().removePrefix("@").lowercase().take(20)
             sazumi_found = null
             sazumi_note = ""
         }
         val sazumi_row = sazumi_found
-        if (sazumi_row == null) {
-            MainButton(if (sazumi_busy) "Searching…" else "Find", Modifier.padding(top = 12.dp), sazumi_username.length >= 3 && !sazumi_busy) { search() }
-        } else {
-            val sazumi_known = sazumi_people.firstOrNull { it.sazumi_id == sazumi_row.sazumi_id }
-            Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(sazumi_cream, RoundedCornerShape(28.dp)).padding(18.dp)) {
-                PersonLine(Person(sazumi_row.sazumi_id, sazumi_row.sazumi_username, sazumi_row.sazumi_name, sazumi_row.sazumi_about, sazumi_row.sazumi_photo))
-                if (sazumi_row.sazumi_about.isNotEmpty()) Txt(sazumi_row.sazumi_about, Modifier.padding(bottom = 6.dp), 15, sazumi_color = sazumi_soft)
-                MainButton(
-                    if (sazumi_known?.sazumi_state == Person.sazumi_friend) "Open chat" else "Add friend",
-                    Modifier.padding(top = 8.dp),
-                ) {
-                    sazumi_scope.launch {
-                        sazumi_engine.addFriend(sazumi_row)
-                        sazumi_nav.swap("room:${sazumi_row.sazumi_id}")
-                    }
-                }
+        if (sazumi_row != null) {
+            val sazumi_known = sazumi_people.firstOrNull { it.sazumi_id == sazumi_row.sazumi_id }?.sazumi_state == Person.sazumi_friend
+            PersonLine(
+                Person(sazumi_row.sazumi_id, sazumi_row.sazumi_username, sazumi_row.sazumi_name, sazumi_row.sazumi_about, sazumi_row.sazumi_photo),
+                Modifier.padding(top = 6.dp),
+            ) {
+                Box(
+                    Modifier.tap(if (sazumi_known) "Open chat" else "Add friend") {
+                        sazumi_scope.launch {
+                            sazumi_engine.addFriend(sazumi_row)
+                            sazumi_nav.swap("room:${sazumi_row.sazumi_id}")
+                        }
+                    }.background(sazumi_berry, RoundedCornerShape(14.dp)).heightIn(min = 44.dp).padding(horizontal = 20.dp),
+                    Alignment.Center,
+                ) { Txt(if (sazumi_known) "Open" else "Add", sazumi_weight = 700, sazumi_color = Color.White) }
             }
+            if (sazumi_row.sazumi_about.isNotEmpty()) Txt(sazumi_row.sazumi_about, Modifier.padding(start = 59.dp, bottom = 6.dp), 14, sazumi_color = sazumi_quiet)
         }
-        if (sazumi_note.isNotEmpty()) Txt(sazumi_note, Modifier.padding(top = 12.dp), 15, 700, sazumi_wine)
-        Spacer(Modifier.height(14.dp))
+        if (sazumi_busy) Txt("Searching…", Modifier.padding(top = 12.dp), 14, 600, sazumi_quiet)
+        if (sazumi_note.isNotEmpty()) Txt(sazumi_note, Modifier.padding(top = 12.dp), 14, 600, sazumi_wine)
         Row(
-            Modifier.fillMaxWidth().tap { sazumi_nav.go("groupedit:new") }.heightIn(min = 64.dp),
+            Modifier.padding(top = 6.dp).fillMaxWidth().tap { sazumi_nav.go("groupedit:new") }.heightIn(min = 70.dp),
             Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(44.dp).background(sazumi_coral, CircleShape), Alignment.Center) { Glyph(Icons.sazumi_plus, 22.dp) }
-            Txt("New group", sazumi_weight = 700)
+            Box(Modifier.size(46.dp).background(sazumi_field, CircleShape), Alignment.Center) { Glyph(Icons.sazumi_plus, 22.dp, sazumi_color = sazumi_berry) }
+            Txt("New group", Modifier.weight(1f), 16, 700)
+            Glyph(Icons.sazumi_next, 19.dp, sazumi_color = sazumi_quiet)
         }
-        if (sazumi_friends.isNotEmpty()) Txt("Friends", Modifier.padding(top = 12.dp, bottom = 4.dp), 17, 800)
+        if (sazumi_friends.isNotEmpty()) Txt("Friends", Modifier.padding(top = 6.dp), 14, 700, sazumi_quiet)
         sazumi_friends.forEach { sazumi_person ->
             PersonLine(sazumi_person, Modifier.tap {
                 sazumi_scope.launch {
@@ -195,14 +191,14 @@ fun GroupEditScreen(sazumi_id: String, sazumi_nav: Nav) {
     }
 
     Page(if (sazumi_create) "New group" else "Edit group", { sazumi_nav.back() }) {
-        Row(Modifier.fillMaxWidth().padding(top = 22.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Box(
-                Modifier.size(72.dp).tap("Choose group photo") {
+                Modifier.size(54.dp).tap("Choose group photo") {
                     sazumi_picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }.clip(CircleShape).background(sazumi_peach),
+                }.clip(CircleShape).background(sazumi_field),
                 Alignment.Center,
             ) {
-                Glyph(Icons.sazumi_camera, 28.dp)
+                Glyph(Icons.sazumi_camera, 23.dp, sazumi_color = sazumi_berry)
                 val sazumi_model: Any? = sazumi_picture ?: remember(sazumi_chat) { decodeInfo(sazumi_chat?.sazumi_photo.orEmpty()) }
                 if (sazumi_model != null) AsyncImage(sazumi_model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
@@ -211,7 +207,7 @@ fun GroupEditScreen(sazumi_id: String, sazumi_nav: Nav) {
                 sazumi_keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             ) { sazumi_name = it.take(40) }
         }
-        Txt("People, ${sazumi_chosen.size + 1} of 50", Modifier.padding(top = 24.dp, bottom = 4.dp), 17, 800)
+        Txt("People, ${sazumi_chosen.size + 1} of 50", Modifier.padding(top = 20.dp), 14, 700, sazumi_quiet)
         if (sazumi_options.isEmpty()) Txt("Add a friend first, then make a group.", Modifier.padding(vertical = 16.dp), sazumi_color = sazumi_quiet)
         sazumi_options.forEach { sazumi_person ->
             val sazumi_on = sazumi_person.sazumi_id in sazumi_chosen
@@ -221,8 +217,8 @@ fun GroupEditScreen(sazumi_id: String, sazumi_nav: Nav) {
                 else sazumi_problem = "A group can have up to 50 people."
             }) { Tickbox(sazumi_on) }
         }
-        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), 15, 700, sazumi_wine)
-        Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
+        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), 14, 600, sazumi_wine)
+        Spacer(Modifier.weight(1f))
         MainButton(
             if (sazumi_create) "Create group" else "Save", Modifier.padding(top = 20.dp),
             !sazumi_busy && sazumi_loaded && sazumi_name.isNotBlank() && sazumi_chosen.isNotEmpty(),
@@ -243,35 +239,18 @@ fun GroupEditScreen(sazumi_id: String, sazumi_nav: Nav) {
 }
 
 @Composable
-private fun FacePage(
-    sazumi_nav: Nav,
-    sazumi_face: @Composable ColumnScope.() -> Unit,
-    sazumi_content: @Composable ColumnScope.() -> Unit,
-) = Column(Modifier.fillMaxSize().background(sazumi_paper).verticalScroll(rememberScrollState())) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 30.dp, 30.dp)).sea()
-            .statusBarsPadding().padding(20.dp, 14.dp, 20.dp, 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        IconButton(Icons.sazumi_back, "Back", Modifier.align(Alignment.Start).offset(x = (-8).dp)) { sazumi_nav.back() }
-        sazumi_face()
-    }
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp, 20.dp, 20.dp, 24.dp), content = sazumi_content)
-}
-
-@Composable
 private fun RoundAction(
     sazumi_icon: ImageVector,
     sazumi_text: String,
     sazumi_modifier: Modifier,
     sazumi_action: () -> Unit,
 ) = Column(
-    sazumi_modifier.tap(sazumi_action = sazumi_action).clip(RoundedCornerShape(22.dp)).background(sazumi_field)
-        .heightIn(min = 76.dp).padding(horizontal = 6.dp, vertical = 12.dp),
-    Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    sazumi_modifier.tap(sazumi_action = sazumi_action).background(Color.White, RoundedCornerShape(16.dp))
+        .heightIn(min = 72.dp).padding(horizontal = 6.dp, vertical = 8.dp),
+    Arrangement.spacedBy(5.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
 ) {
-    Glyph(sazumi_icon, 24.dp)
-    Txt(sazumi_text, sazumi_size = 14, sazumi_weight = 700, sazumi_lines = 1)
+    Glyph(sazumi_icon, 22.dp, sazumi_color = sazumi_berry)
+    Txt(sazumi_text, sazumi_size = 14, sazumi_weight = 600, sazumi_lines = 1)
 }
 
 @Composable
@@ -285,19 +264,22 @@ fun GroupScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_row = sazumi_chat ?: return
     val sazumi_active = sazumi_row.sazumi_state == Chat.sazumi_active
     Box(Modifier.fillMaxSize()) {
-        FacePage(sazumi_nav, {
-            Avatar(
-                sazumi_id, sazumi_row.sazumi_name, sazumi_row.sazumi_photo.takeIf { sazumi_row.sazumi_photo_local == 1 }.orEmpty(),
-                132.dp, 44, sazumi_hidden = sazumi_row.sazumi_state == Chat.sazumi_request,
-            )
-            Txt(sazumi_row.sazumi_name, Modifier.padding(top = 14.dp), 28, 800, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
-            Txt("Group, ${sazumi_row.sazumi_people.size} people", sazumi_weight = 700, sazumi_color = sazumi_soft)
-        }) {
-            if (sazumi_active && sazumi_row.sazumi_owner == sazumi_me) {
-                SoftButton("Edit, add or remove people", Modifier.padding(bottom = 16.dp), sazumi_plum) { sazumi_nav.go("groupedit:$sazumi_id") }
+        Page("Group info", { sazumi_nav.back() }, sazumi_cards = true, sazumi_head = {
+            Head {
+                Avatar(
+                    sazumi_id, sazumi_row.sazumi_name, sazumi_row.sazumi_photo.takeIf { sazumi_row.sazumi_photo_local == 1 }.orEmpty(),
+                    116.dp, 38, sazumi_color = Color.White, sazumi_hidden = sazumi_row.sazumi_state == Chat.sazumi_request,
+                )
+                Txt(sazumi_row.sazumi_name, Modifier.padding(top = 12.dp), 26, 800, sazumi_line_height = 1.15f, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
+                Txt("Group, ${sazumi_row.sazumi_people.size} people", Modifier.padding(top = 2.dp), sazumi_weight = 600)
             }
-            Txt("People", Modifier.padding(bottom = 4.dp), 17, 800)
-            sazumi_row.sazumi_people.forEach { sazumi_member ->
+        }) {
+            if (sazumi_active && sazumi_row.sazumi_owner == sazumi_me) Card {
+                SettingRow(
+                    { sazumi_nav.go("groupedit:$sazumi_id") }, sazumi_text = "Edit, add or remove people", sazumi_icon = Icons.sazumi_person, sazumi_divider = false,
+                ) { Glyph(Icons.sazumi_next, 19.dp, sazumi_color = sazumi_quiet) }
+            }
+            Card { sazumi_row.sazumi_people.forEach { sazumi_member ->
                 val sazumi_role = if (sazumi_member == sazumi_row.sazumi_owner) "Made this group" else null
                 if (sazumi_member == sazumi_me) {
                     PersonLine(
@@ -308,8 +290,10 @@ fun GroupScreen(sazumi_id: String, sazumi_nav: Nav) {
                     val sazumi_person = sazumi_people.firstOrNull { it.sazumi_id == sazumi_member } ?: Person(sazumi_member)
                     PersonLine(sazumi_person, Modifier.tap { sazumi_nav.go("person:$sazumi_member") }, sazumi_role ?: "@${sazumi_person.sazumi_username}")
                 }
+            } }
+            if (sazumi_active) Card {
+                SettingRow({ sazumi_leaving = true }, sazumi_text = "Leave group", sazumi_color = sazumi_wine, sazumi_icon = Icons.sazumi_leave, sazumi_divider = false)
             }
-            if (sazumi_active) SoftButton("Leave group", Modifier.padding(top = 24.dp)) { sazumi_leaving = true }
         }
         if (sazumi_leaving) {
             Ask(
@@ -344,12 +328,16 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        FacePage(sazumi_nav, {
-            Avatar(sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 132.dp, 44, sazumi_hidden = sazumi_person.sazumi_state == Person.sazumi_asking)
-            Txt(sazumi_person.sazumi_title, Modifier.padding(top = 14.dp), 28, 800, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
-            if (sazumi_person.sazumi_username.isNotEmpty()) Txt("@${sazumi_person.sazumi_username}", sazumi_weight = 700, sazumi_color = sazumi_soft)
-            if (sazumi_person.sazumi_about.isNotEmpty()) Txt(sazumi_person.sazumi_about, Modifier.padding(top = 2.dp), sazumi_align = TextAlign.Center)
-            if (sazumi_id in sazumi_online) Txt("Online", Modifier.padding(top = 4.dp), 14, 700, Color(0xFF14784F))
+        Page("Profile", { sazumi_nav.back() }, sazumi_cards = true, sazumi_head = {
+            Head {
+                Avatar(
+                    sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 116.dp, 38,
+                    sazumi_color = Color.White, sazumi_hidden = sazumi_person.sazumi_state == Person.sazumi_asking,
+                )
+                Txt(sazumi_person.sazumi_title, Modifier.padding(top = 12.dp), 26, 800, sazumi_line_height = 1.15f, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
+                if (sazumi_person.sazumi_username.isNotEmpty()) Txt("@${sazumi_person.sazumi_username}", Modifier.padding(top = 2.dp), sazumi_weight = 600)
+                if (sazumi_id in sazumi_online) Txt("Online", Modifier.padding(top = 4.dp), 14, 600)
+            }
         }) {
             if (!sazumi_person.sazumi_blocked && sazumi_friend) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
@@ -365,21 +353,24 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
             } else if (!sazumi_person.sazumi_blocked) {
                 MainButton("Add friend") { write() }
             }
-            Spacer(Modifier.height(10.dp))
-            SettingRow({ sazumi_nav.go("code:$sazumi_id") }, sazumi_text = "Verify security code") {
-                Txt(if (sazumi_person.sazumi_verified) "Verified" else "Not verified", sazumi_color = sazumi_quiet)
+            if (sazumi_person.sazumi_about.isNotEmpty()) Card {
+                Txt("About", Modifier.padding(top = 12.dp), 14, 600, sazumi_quiet)
+                Txt(sazumi_person.sazumi_about, Modifier.padding(top = 3.dp, bottom = 13.dp), 16)
             }
-            if (sazumi_friend) {
-                Switch("Close friend", sazumi_person.sazumi_close) { sazumi_engine.setClose(sazumi_id, it) }
+            Card {
+                SettingRow({ sazumi_nav.go("code:$sazumi_id") }, sazumi_text = "Verify security code", sazumi_icon = Icons.sazumi_shield, sazumi_divider = sazumi_friend) {
+                    Txt(if (sazumi_person.sazumi_verified) "Verified" else "Not verified", sazumi_color = sazumi_quiet)
+                }
+                if (sazumi_friend) Switch(Icons.sazumi_heart, "Close friend", sazumi_person.sazumi_close, false) { sazumi_engine.setClose(sazumi_id, it) }
             }
-            SettingRow({
+            Card { SettingRow({
                 if (sazumi_person.sazumi_blocked) {
                     sazumi_scope.launch { runCatching { sazumi_engine.unblock(sazumi_id) }.onFailure { sazumi_problem = explain(it) } }
                 } else {
                     sazumi_asking = true
                 }
-            }, sazumi_text = if (sazumi_person.sazumi_blocked) "Unblock" else "Block", sazumi_color = sazumi_wine)
-            if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), 15, 700, sazumi_wine)
+            }, sazumi_text = if (sazumi_person.sazumi_blocked) "Unblock" else "Block", sazumi_color = sazumi_wine, sazumi_icon = Icons.sazumi_block, sazumi_divider = false) }
+            if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, sazumi_size = 14, sazumi_weight = 600, sazumi_color = sazumi_wine)
         }
         if (sazumi_asking) {
             Ask(
@@ -396,7 +387,6 @@ fun CloseFriendsScreen(sazumi_nav: Nav) {
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
     val sazumi_friends = sazumi_people.filter { it.sazumi_state == Person.sazumi_friend && !it.sazumi_blocked }
     Page("Close friends", { sazumi_nav.back() }, "Only they see stories you share with Close friends. Nobody is told who is on this list.") {
-        Spacer(Modifier.height(14.dp))
         if (sazumi_friends.isEmpty()) Txt("You haven’t added any friends yet.", Modifier.padding(vertical = 24.dp), sazumi_color = sazumi_quiet)
         sazumi_friends.forEach { sazumi_person ->
             PersonLine(
@@ -408,7 +398,7 @@ fun CloseFriendsScreen(sazumi_nav: Nav) {
             ) { Tickbox(sazumi_person.sazumi_close) }
         }
         Spacer(Modifier.weight(1f))
-        MainButton("Done", Modifier.padding(top = 24.dp)) { sazumi_nav.back() }
+        MainButton("Done", Modifier.padding(top = 20.dp)) { sazumi_nav.back() }
     }
 }
 
@@ -458,10 +448,9 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
             if (sazumi_same != null) sazumi_engine.verify(sazumi_id, sazumi_same)
         }
     }
-    Page(
-        "Security code", { sazumi_nav.back() },
-        "Compare this with ${sazumi_person?.sazumi_title ?: "your friend"}’s phone. If both show the same numbers, nobody else can read your messages.",
-    ) {
+    val sazumi_profile by remember { sazumi_engine.watchProfile() }.collectAsStateWithLifecycle(null)
+    val sazumi_friend = sazumi_person?.sazumi_title ?: "your friend"
+    Page("Security code", { sazumi_nav.back() }, sazumi_cards = true) {
         val sazumi_ready = sazumi_code
         if (sazumi_ready != null) {
             val sazumi_matrix = remember(sazumi_ready) {
@@ -471,67 +460,63 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
             }
             val sazumi_verified = sazumi_person?.sazumi_verified == true
             Column(
-                Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).sea().padding(18.dp, 20.dp),
+                Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(24.dp)).padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(
-                    Modifier.background(if (sazumi_verified) sazumi_safe else Color.White, RoundedCornerShape(18.dp)).padding(14.dp, 7.dp),
-                    Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
-                ) {
-                    val sazumi_ink = if (sazumi_verified) Color.White else sazumi_soft
-                    Glyph(if (sazumi_verified) Icons.sazumi_shield else Icons.sazumi_lock, 18.dp, sazumi_color = sazumi_ink)
-                    Txt(if (sazumi_verified) "Verified" else "Not verified yet", sazumi_size = 14, sazumi_weight = 700, sazumi_color = sazumi_ink)
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Box(Modifier.size(83.dp, 50.dp)) {
+                        Avatar(
+                            sazumi_engine.sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_photo.orEmpty(), 44.dp, 15,
+                            Modifier.align(Alignment.CenterStart), sazumi_peach,
+                        )
+                        Box(Modifier.align(Alignment.CenterEnd).background(Color.White, CircleShape).padding(3.dp)) {
+                            Avatar(sazumi_id, sazumi_friend, sazumi_person?.sazumi_photo.orEmpty(), 44.dp, 15)
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Txt("You and $sazumi_friend", sazumi_size = 16, sazumi_weight = 700, sazumi_lines = 1)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val sazumi_ink = if (sazumi_verified) sazumi_ok else sazumi_quiet
+                            Glyph(if (sazumi_verified) Icons.sazumi_shield else Icons.sazumi_lock, 14.dp, sazumi_color = sazumi_ink)
+                            Txt(if (sazumi_verified) "Verified" else "Not verified yet", sazumi_size = 14, sazumi_color = sazumi_ink)
+                        }
+                    }
                 }
                 Spacer(
-                    Modifier.padding(top = 16.dp).widthIn(max = 264.dp).fillMaxWidth().aspectRatio(1f)
-                        .background(Color.White, RoundedCornerShape(28.dp)).padding(24.dp)
+                    Modifier.padding(top = 22.dp, bottom = 20.dp).widthIn(max = 212.dp).fillMaxWidth().aspectRatio(1f)
                         .semantics { contentDescription = "QR code of your security code" }.qr(sazumi_matrix)
                 )
-                Txt(
-                    "You and ${sazumi_person?.sazumi_title ?: "your friend"}", Modifier.padding(top = 14.dp),
-                    sazumi_weight = 700, sazumi_align = TextAlign.Center,
-                )
-            }
-            Column(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                sazumi_ready.displayableFingerprint.displayText.chunked(5).chunked(3).forEach { sazumi_groups ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        sazumi_groups.forEach {
-                            Box(Modifier.weight(1f).background(sazumi_field, RoundedCornerShape(16.dp)).padding(4.dp, 11.dp), Alignment.Center) {
-                                Txt(it, sazumi_size = 18, sazumi_weight = 700, sazumi_spacing = .06f, sazumi_align = TextAlign.Center)
+                Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
+                Column(Modifier.padding(top = 16.dp).fillMaxWidth(), Arrangement.spacedBy(7.dp)) {
+                    sazumi_ready.displayableFingerprint.displayText.chunked(5).chunked(4).forEach { sazumi_groups ->
+                        Row {
+                            sazumi_groups.forEach {
+                                Txt(it, Modifier.weight(1f), 17, 600, sazumi_spacing = .04f, sazumi_align = TextAlign.Center, sazumi_lines = 1)
                             }
                         }
                     }
                 }
             }
         }
-        if (sazumi_note.isNotEmpty()) {
-            Row(
-                Modifier.padding(top = 14.dp).fillMaxWidth()
-                    .background(if (sazumi_match) Color(0xFFD9F4EA) else Color(0xFFFCE6E8), RoundedCornerShape(20.dp)).padding(16.dp, 13.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                val sazumi_ink = if (sazumi_match) Color(0xFF0B6248) else sazumi_wine
-                Glyph(if (sazumi_match) Icons.sazumi_shield else Icons.sazumi_close, 22.dp, sazumi_color = sazumi_ink)
-                Txt(sazumi_note, Modifier.weight(1f), 15, 700, sazumi_ink)
-            }
-        }
-        Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
+        Txt(
+            sazumi_note.ifEmpty { "Compare this with $sazumi_friend’s phone. If both show the same numbers, nobody else can read your messages." },
+            Modifier.fillMaxWidth().padding(8.dp, 2.dp, 8.dp, 0.dp), 14, if (sazumi_note.isEmpty()) 500 else 600,
+            if (sazumi_note.isEmpty()) sazumi_soft else if (sazumi_match) sazumi_ok else sazumi_wine, sazumi_align = TextAlign.Center,
+        )
+        Spacer(Modifier.weight(1f))
         if (sazumi_ready != null) {
-            MainButton("Scan their code", Modifier.padding(top = 24.dp)) {
+            MainButton("Scan their code", sazumi_icon = Icons.sazumi_camera) {
                 sazumi_shot.parentFile?.mkdirs()
                 runCatching { sazumi_camera.launch(sazumi_target) }.onFailure { sazumi_note = "This phone has no camera app." }
             }
-            Spacer(Modifier.height(8.dp))
             val sazumi_verified = sazumi_person?.sazumi_verified == true
-            SoftButton(if (sazumi_verified) "Remove verification" else "The numbers match", sazumi_color = sazumi_plum) {
+            SoftButton(if (sazumi_verified) "Remove verification" else "The numbers match", sazumi_color = sazumi_berry, sazumi_fill = Color.White) {
                 sazumi_note = ""
                 sazumi_engine.verify(sazumi_id, !sazumi_verified)
             }
         }
     }
 }
-
-private val sazumi_safe = Color(0xFF0E7F5C)
 
 private fun Modifier.qr(sazumi_matrix: BitMatrix) = drawWithCache {
     val sazumi_count = sazumi_matrix.width
@@ -543,7 +528,7 @@ private fun Modifier.qr(sazumi_matrix: BitMatrix) = drawWithCache {
             sazumi_dots.addRoundRect(
                 RoundRect(
                     Rect(Offset(sazumi_x * sazumi_cell, sazumi_y * sazumi_cell), Size(sazumi_cell, sazumi_cell)),
-                    CornerRadius(sazumi_cell * .3f),
+                    CornerRadius(sazumi_cell * .5f),
                 )
             )
         }
@@ -552,7 +537,7 @@ private fun Modifier.qr(sazumi_matrix: BitMatrix) = drawWithCache {
         drawPath(sazumi_dots, sazumi_plum)
         val sazumi_far = (sazumi_count - 7) * sazumi_cell
         listOf(Offset.Zero, Offset(sazumi_far, 0f), Offset(0f, sazumi_far)).forEach { sazumi_corner ->
-            listOf(sazumi_plum, Color.White, sazumi_plum).forEachIndexed { sazumi_ring, sazumi_ink ->
+            listOf(sazumi_berry, Color.White, sazumi_berry).forEachIndexed { sazumi_ring, sazumi_ink ->
                 val sazumi_inset = sazumi_ring * sazumi_cell
                 val sazumi_side = (7 - 2 * sazumi_ring) * sazumi_cell
                 drawRoundRect(

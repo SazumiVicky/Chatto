@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
@@ -27,43 +26,15 @@
             android:scaleY="1.14"
             android:translateX="-80"
             android:translateY="129">
-            <path android:pathData="M112 262C90 290 50 310 0 330L70 600L470 440C430 420 390 390 372 350Z">
-                <aapt:attr name="android:fillColor">
-                    <gradient
-                        android:endColor="#E3E6F7"
-                        android:endX="256"
-                        android:endY="420"
-                        android:startColor="#FFFFFF"
-                        android:startX="256"
-                        android:startY="100"
-                        android:type="linear" />
-                </aapt:attr>
-            </path>
             <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M112 262C90 290 50 310 0 330L70 600L470 440C430 420 390 390 372 350Z" />
+            <path
+                android:fillColor="#FFFFFF"
                 android:pathData="M126 122L206 170Q256 158 306 170L386 122L398 262C398 346 336 392 256 392C176 392 114 346 114 262Z"
                 android:strokeWidth="28"
-                android:strokeLineJoin="round">
-                <aapt:attr name="android:fillColor">
-                    <gradient
-                        android:endColor="#E3E6F7"
-                        android:endX="256"
-                        android:endY="420"
-                        android:startColor="#FFFFFF"
-                        android:startX="256"
-                        android:startY="100"
-                        android:type="linear" />
-                </aapt:attr>
-                <aapt:attr name="android:strokeColor">
-                    <gradient
-                        android:endColor="#E3E6F7"
-                        android:endX="256"
-                        android:endY="420"
-                        android:startColor="#FFFFFF"
-                        android:startX="256"
-                        android:startY="100"
-                        android:type="linear" />
-                </aapt:attr>
-            </path>
+                android:strokeColor="#FFFFFF"
+                android:strokeLineJoin="round" />
             <path
                 android:fillColor="#F7B2AE"
                 android:pathData="M140 146L182 172L136 196ZM372 146L330 172L376 196Z"

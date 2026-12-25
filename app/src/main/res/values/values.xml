@@ -2,8 +2,8 @@
 <resources>
     <string name="app_name">Chatto</string>
     <style name="Chatto" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F6FBFD</item>
-        <item name="android:colorAccent">#087A9F</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:colorAccent">#1F5562</item>
         <item name="android:forceDarkAllowed" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="29">false</item>
     </style>
 </resources>

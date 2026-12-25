@@ -13,7 +13,6 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,15 +59,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val sazumi_night = Color(0xFF061A28)
+private val sazumi_night = Color(0xFF1E1310)
 private val sazumi_mist = Color(0x33FFFFFF)
+private val sazumi_light = Color(0xFFF2E4DD)
 
 @Composable
 fun MediaPreview(sazumi_uri: Uri, sazumi_close: () -> Unit, sazumi_send: (Boolean) -> Unit) {
     val sazumi_context = LocalContext.current
     val sazumi_video = remember(sazumi_uri) { Media.isVideo(sazumi_context, sazumi_uri) }
     var sazumi_once by rememberSaveable { mutableStateOf(false) }
-    val sazumi_fill by animateColorAsState(if (sazumi_once) sazumi_coral else sazumi_mist, tween(200), label = "once")
+    val sazumi_fill by animateColorAsState(if (sazumi_once) sazumi_coral else sazumi_mist, quick(), label = "once")
     val sazumi_ink = if (sazumi_once) sazumi_plum else Color.White
     BackHandler(onBack = sazumi_close)
     Column(Modifier.fillMaxSize().background(sazumi_night).block().safeDrawingPadding()) {
@@ -82,21 +82,21 @@ fun MediaPreview(sazumi_uri: Uri, sazumi_close: () -> Unit, sazumi_send: (Boolea
         }
         Txt(
             if (sazumi_once) "It can be opened one time, then it’s gone." else " ",
-            Modifier.fillMaxWidth().padding(20.dp, 12.dp, 20.dp, 0.dp), 14, 600, Color(0xFFD3E6EF), sazumi_align = TextAlign.Center,
+            Modifier.fillMaxWidth().padding(20.dp, 12.dp, 20.dp, 0.dp), 14, 600, sazumi_light,sazumi_align = TextAlign.Center,
         )
-        Row(Modifier.fillMaxWidth().padding(20.dp, 12.dp, 20.dp, 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Row(Modifier.center().padding(20.dp, 12.dp, 20.dp, 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row(
                 Modifier.tap("View once", sazumi_role = Role.Switch, sazumi_state = if (sazumi_once) "On" else "Off") { sazumi_once = !sazumi_once }
-                    .clip(RoundedCornerShape(26.dp)).background(sazumi_fill).heightIn(min = 52.dp).padding(horizontal = 18.dp),
+                    .background(sazumi_fill, RoundedCornerShape(25.dp)).heightIn(min = 50.dp).padding(horizontal = 18.dp),
                 Arrangement.spacedBy(9.dp), Alignment.CenterVertically,
             ) {
                 Glyph(Icons.sazumi_once, 24.dp, sazumi_color = sazumi_ink)
                 Txt("View once", sazumi_weight = 700, sazumi_color = sazumi_ink, sazumi_lines = 1)
             }
             Box(
-                Modifier.size(56.dp).tap("Send") { sazumi_send(sazumi_once) }.clip(CircleShape).background(sazumi_berry),
+                Modifier.size(50.dp).tap("Send") { sazumi_send(sazumi_once) }.background(sazumi_berry, CircleShape),
                 Alignment.Center,
-            ) { Glyph(Icons.sazumi_send, 27.dp, sazumi_color = Color.White) }
+            ) { Glyph(Icons.sazumi_send, 23.dp, sazumi_color = Color.White) }
         }
     }
 }
@@ -143,7 +143,7 @@ fun OnceViewer(sazumi_message: Message, sazumi_close: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(Icons.sazumi_close, "Close", sazumi_color = Color.White, sazumi_action = sazumi_close)
             Row(
-                Modifier.weight(1f).padding(end = 48.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+                Modifier.weight(1f).padding(end = 44.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
             ) {
                 Glyph(Icons.sazumi_once, 22.dp, sazumi_color = sazumi_coral)
                 Txt("View once", sazumi_weight = 700, sazumi_color = Color.White, sazumi_lines = 1)
@@ -165,7 +165,7 @@ fun OnceViewer(sazumi_message: Message, sazumi_close: () -> Unit) {
         }
         Txt(
             "It disappears when you close it.",
-            Modifier.fillMaxWidth().padding(20.dp, 14.dp, 20.dp, 18.dp), 14, 600, Color(0xFFD3E6EF), sazumi_align = TextAlign.Center,
+            Modifier.fillMaxWidth().padding(20.dp, 14.dp, 20.dp, 18.dp), 14, 600, sazumi_light,sazumi_align = TextAlign.Center,
         )
     }
 }
@@ -254,6 +254,6 @@ private fun Movie(sazumi_open: (MediaPlayer) -> Unit, sazumi_modifier: Modifier)
 }
 
 @Composable
-fun PlayDisc() = Box(Modifier.size(58.dp).background(Color(0x990B2E45), CircleShape), Alignment.Center) {
+fun PlayDisc() = Box(Modifier.size(58.dp).background(Color(0x993A2620), CircleShape), Alignment.Center) {
     Glyph(Icons.sazumi_play, 28.dp, sazumi_color = Color.White)
 }
