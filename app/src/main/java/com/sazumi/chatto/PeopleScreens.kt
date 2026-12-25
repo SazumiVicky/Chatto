@@ -149,7 +149,7 @@ fun NewChatScreen(sazumi_nav: Nav) = Box(Modifier.fillMaxSize()) {
                             sazumi_nav.swap("room:${sazumi_contact.sazumi_id}")
                         }
                     }
-                    sazumi_contact.sazumi_state == Person.sazumi_sent -> IconButton(Icons.sazumi_close, "Cancel request", sazumi_color = sazumi_wine) { sazumi_prompt = sazumi_contact }
+                    sazumi_contact.sazumi_state == Person.sazumi_sent -> IconButton(Icons.sazumi_cancel_request, "Cancel request", sazumi_color = sazumi_wine) { sazumi_prompt = sazumi_contact }
                     sazumi_contact.sazumi_state == Person.sazumi_asking -> IconButton(Icons.sazumi_one, "Review request") { sazumi_prompt = sazumi_contact }
                     else -> IconButton(Icons.sazumi_add_person, "Add friend") { sazumi_prompt = sazumi_contact }
                 }
@@ -414,7 +414,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
                 val sazumi_sent = sazumi_person.sazumi_state == Person.sazumi_sent
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     IconButton(
-                        if (sazumi_sent) Icons.sazumi_close else Icons.sazumi_add_person,
+                        if (sazumi_sent) Icons.sazumi_cancel_request else Icons.sazumi_add_person,
                         if (sazumi_sent) "Cancel request" else if (sazumi_person.sazumi_state == Person.sazumi_asking) "Review request" else "Add friend",
                     ) { sazumi_prompt = true }
                 }

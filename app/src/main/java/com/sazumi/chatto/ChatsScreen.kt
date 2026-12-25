@@ -159,7 +159,8 @@ fun ChatsScreen(sazumi_nav: Nav) {
                         if (sazumi_filter == 3) {
                             IconButton(Icons.sazumi_one, "Accept request", sazumi_color = sazumi_sure) { sazumi_engine.accept(sazumi_person.sazumi_id) }
                         }
-                        IconButton(Icons.sazumi_close, if (sazumi_filter == 3) "Review request" else "Cancel request", sazumi_color = sazumi_wine) {
+                        IconButton(if (sazumi_filter == 3) Icons.sazumi_close else Icons.sazumi_cancel_request,
+                            if (sazumi_filter == 3) "Review request" else "Cancel request", sazumi_color = sazumi_wine) {
                             sazumi_prompt = sazumi_person
                         }
                     }
@@ -316,7 +317,11 @@ fun StoriesScreen(sazumi_nav: Nav) {
         }
     }
     Column(Modifier.fillMaxSize().background(sazumi_paper)) {
-        Header("Story", null) {
+        Row(
+            Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 12.dp, 16.dp).heightIn(min = 44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Txt("Story", Modifier.weight(1f), 26, 800, sazumi_spacing = -.03f)
             IconButton(Icons.sazumi_plus, "New story") { sazumi_nav.go("addstory") }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().sides()) {

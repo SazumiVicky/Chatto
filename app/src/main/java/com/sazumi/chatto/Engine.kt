@@ -1358,6 +1358,7 @@ class Engine(private val sazumi_app: Application) {
                 sazumi_dao.addStory(
                     Story(sazumi_id, sazumi_me, sazumi_kind, sazumi_text, sazumi_color, encodeInfo(sazumi_info), 1, sazumi_at, true)
                 )
+                put("audience:$sazumi_id", sazumi_audience.toString())
                 val sazumi_targets = sazumi_dao.people().filter {
                     it.sazumi_state == Person.sazumi_friend && !it.sazumi_blocked &&
                         (sazumi_audience == 0 || sazumi_audience == 1 && it.sazumi_close)
@@ -1382,17 +1383,21 @@ class Engine(private val sazumi_app: Application) {
                 sazumi_dao.addTrash(Trash(it.sazumi_path))
             }
         }
+        if (sazumi_story.sazumi_owner == sazumi_me) sazumi_dao.dropSetting("audience:${sazumi_story.sazumi_id}")
         sazumi_dao.dropTargets(sazumi_story.sazumi_id)
         sazumi_dao.dropViews(sazumi_story.sazumi_id)
         sazumi_dao.dropStory(sazumi_story.sazumi_id)
     }
 
-    fun deleteStory(sazumi_story: Story) = act {
+    fun deleteStories(sazumi_ids: Set<String>) = act {
         tx {
-            sazumi_dao.targets(sazumi_story.sazumi_id).forEach {
-                queue(it.sazumi_person, Payload(newId(), "story_delete", "", now(), sazumi_target = sazumi_story.sazumi_id), true)
+            for (sazumi_id in sazumi_ids) {
+                val sazumi_story = sazumi_dao.story(sazumi_id) ?: continue
+                if (sazumi_story.sazumi_owner != sazumi_me) continue
+                val sazumi_event = Payload(newId(), "story_delete", "", now(), sazumi_target = sazumi_id)
+                sazumi_dao.targets(sazumi_id).forEach { queue(it.sazumi_person, sazumi_event, true) }
+                dropStory(sazumi_story)
             }
-            dropStory(sazumi_story)
         }
         sazumi_in.trySend(Unit)
         flush()

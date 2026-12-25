@@ -211,7 +211,14 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
 
     AskNotifications(sazumi_list.any { it.sazumi_sender == sazumi_me && it.sazumi_type != "notice" })
 
-    Box(Modifier.fillMaxSize().background(sazumi_pale).onGloballyPositioned { sazumi_frame[0] = it }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { sazumi_frame[0] = it }) {
+        Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.chat_background),
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            alignment = Alignment.TopCenter,
+            contentScale = ContentScale.Crop,
+        )
         Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
             Row(
                 Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(4.dp, 7.dp, 6.dp, 7.dp),
@@ -274,7 +281,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     Column(Modifier.center().padding(top = if (sazumi_joined) 3.dp else 10.dp), Arrangement.spacedBy(10.dp)) {
                         if (sazumi_new_day) Txt(
                             dayOf(sazumi_message.sazumi_at),
-                            Modifier.align(Alignment.CenterHorizontally).background(Color.White, RoundedCornerShape(12.dp)).padding(12.dp, 4.dp),
+                            Modifier.align(Alignment.CenterHorizontally).background(Color.White, RoundedCornerShape(10.dp)).padding(12.dp, 4.dp),
                             13, 600, sazumi_quiet,
                         )
                         if (sazumi_message.sazumi_type == "notice") {
@@ -320,7 +327,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         val sazumi_sent = sazumi_person.sazumi_state == Person.sazumi_sent
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                             Txt(if (sazumi_sent) "Friend request sent" else "Add as a friend to chat", Modifier.weight(1f), 15, 600, sazumi_soft)
-                            IconButton(if (sazumi_sent) Icons.sazumi_close else Icons.sazumi_add_person,
+                            IconButton(if (sazumi_sent) Icons.sazumi_cancel_request else Icons.sazumi_add_person,
                                 if (sazumi_sent) "Cancel request" else "Add friend") { sazumi_ask = "friend" }
                         }
                     }
@@ -509,14 +516,16 @@ private fun JumpDown(sazumi_action: () -> Unit) = Box(
 @Composable
 private fun LockNote(sazumi_group: Boolean, sazumi_open: () -> Unit) = Box(Modifier.fillMaxWidth(), Alignment.Center) {
     Row(
-        (if (sazumi_group) Modifier else Modifier.tap(sazumi_action = sazumi_open)).heightIn(min = 44.dp),
-        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+        Modifier.widthIn(max = 380.dp).background(Color.White, RoundedCornerShape(10.dp))
+            .then(if (sazumi_group) Modifier else Modifier.tap(sazumi_action = sazumi_open))
+            .heightIn(min = 44.dp).padding(12.dp, 9.dp),
+        Arrangement.spacedBy(9.dp), Alignment.CenterVertically,
     ) {
-        Glyph(Icons.sazumi_lock, 14.dp, sazumi_color = sazumi_quiet)
+        Glyph(Icons.sazumi_chat_lock, 18.dp, sazumi_color = sazumi_soft)
         Txt(
             if (sazumi_group) "Messages are end-to-end encrypted. Only group members can read them."
-            else "Messages in this chat are end-to-end encrypted. Tap to verify the security code.",
-            Modifier.weight(1f, false).padding(vertical = 8.dp), 13, 600, sazumi_quiet, sazumi_align = TextAlign.Center,
+            else "Messages are end-to-end encrypted. Tap to verify the security code.",
+            Modifier.weight(1f, false), 13, 500, sazumi_soft, sazumi_line_height = 1.4f,
         )
     }
 }
@@ -641,7 +650,7 @@ private fun BubbleBody(
 ) {
     val sazumi_tail = if (sazumi_last) 5.dp else 18.dp
     val sazumi_shape = if (sazumi_own) RoundedCornerShape(18.dp, 18.dp, sazumi_tail, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, sazumi_tail)
-    val sazumi_fill = if (sazumi_own) sazumi_mine else sazumi_theirs
+    val sazumi_fill = if (sazumi_own) Color(0xFFFFD8C6) else sazumi_theirs
     val sazumi_faint = if (sazumi_own) Color(0xFF5B4840) else sazumi_quiet
     val sazumi_photo = sazumi_message.sazumi_type == "photo" || sazumi_message.sazumi_type == "video"
     val sazumi_info = remember(sazumi_message.sazumi_file) { decodeInfo(sazumi_message.sazumi_file) }

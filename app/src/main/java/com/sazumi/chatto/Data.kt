@@ -134,6 +134,14 @@ data class Upload(@PrimaryKey val sazumi_path: String)
 @Entity
 data class Trash(@PrimaryKey val sazumi_path: String)
 
+data class StorySummary(
+    @androidx.room.Embedded val sazumi_story: Story,
+    val sazumi_views: Int,
+    val sazumi_reactions: Int,
+    val sazumi_recipients: Int,
+    val sazumi_audience: String?,
+)
+
 @Entity
 data class Story(
     @PrimaryKey val sazumi_id: String,
@@ -432,6 +440,27 @@ interface ChattoDao {
 
     @Query("SELECT * FROM Story WHERE sazumi_at>:sazumi_after ORDER BY sazumi_at")
     fun watchStories(sazumi_after: Long): Flow<List<Story>>
+
+    @Query(
+        """
+        SELECT s.*,
+            (SELECT COUNT(*) FROM StoryView WHERE sazumi_story=s.sazumi_id) AS sazumi_views,
+            (SELECT COUNT(*) FROM StoryView WHERE sazumi_story=s.sazumi_id AND sazumi_loved=1) AS sazumi_reactions,
+            (SELECT COUNT(*) FROM StoryTarget WHERE sazumi_story=s.sazumi_id) AS sazumi_recipients,
+            (SELECT sazumi_value FROM Setting WHERE sazumi_key='audience:' || s.sazumi_id) AS sazumi_audience
+        FROM Story s WHERE s.sazumi_owner=:sazumi_me AND s.sazumi_at>:sazumi_after
+        ORDER BY s.sazumi_at, s.sazumi_id
+        """
+    )
+    fun watchMyStories(sazumi_me: String, sazumi_after: Long): Flow<List<StorySummary>>
+
+    @Query(
+        """
+        SELECT p.* FROM StoryTarget t JOIN Person p ON p.sazumi_id=t.sazumi_person
+        WHERE t.sazumi_story=:sazumi_id ORDER BY p.sazumi_name COLLATE NOCASE
+        """
+    )
+    fun watchStoryRecipients(sazumi_id: String): Flow<List<Person>>
 
     @Query("SELECT * FROM Story WHERE sazumi_at<=:sazumi_before")
     fun oldStories(sazumi_before: Long): List<Story>

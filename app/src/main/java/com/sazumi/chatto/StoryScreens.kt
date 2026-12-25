@@ -398,21 +398,166 @@ private fun FlyingHeart(sazumi_count: Int, sazumi_modifier: Modifier) {
 @Composable
 fun MyStoryScreen(sazumi_nav: Nav) {
     val sazumi_engine = LocalEngine.current
-    val sazumi_dao = sazumi_engine.sazumi_dao
     val sazumi_me = sazumi_engine.sazumi_me
-    val sazumi_after = remember { System.currentTimeMillis() - sazumi_day }
-    val sazumi_all by remember { sazumi_dao.watchStories(sazumi_after) }.collectAsStateWithLifecycle(null)
-    val sazumi_profile by remember { sazumi_engine.watchProfile() }.collectAsStateWithLifecycle(null)
-    var sazumi_at by rememberSaveable { mutableIntStateOf(0) }
-    var sazumi_open by rememberSaveable { mutableStateOf(true) }
-    var sazumi_held by remember { mutableStateOf(false) }
-    var sazumi_asking by remember { mutableStateOf(false) }
-    val sazumi_stories = sazumi_all?.filter { it.sazumi_owner == sazumi_me } ?: return
-    if (sazumi_stories.isEmpty()) {
+    var sazumi_cutoff by remember { mutableStateOf(System.currentTimeMillis() - sazumi_day) }
+    val sazumi_all by remember(sazumi_me, sazumi_cutoff) {
+        sazumi_engine.sazumi_dao.watchMyStories(sazumi_me, sazumi_cutoff)
+    }.collectAsStateWithLifecycle(null)
+    val sazumi_rows = sazumi_all ?: return
+    if (sazumi_rows.isEmpty()) {
         LaunchedEffect(Unit) { sazumi_nav.back() }
         return
     }
-    val sazumi_index = sazumi_at.coerceIn(0, sazumi_stories.lastIndex)
+    val sazumi_expiry = sazumi_rows.first().sazumi_story.sazumi_at + sazumi_day
+    LaunchedEffect(sazumi_expiry) {
+        kotlinx.coroutines.delay((sazumi_expiry - System.currentTimeMillis()).coerceAtLeast(0L))
+        sazumi_cutoff = System.currentTimeMillis() - sazumi_day
+    }
+    var sazumi_current by remember { mutableStateOf(sazumi_rows.singleOrNull()?.sazumi_story?.sazumi_id) }
+    val sazumi_state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val sazumi_index = sazumi_rows.indexOfFirst { it.sazumi_story.sazumi_id == sazumi_current }
+    if (sazumi_index < 0) {
+        MyStoryList(sazumi_nav, sazumi_rows, sazumi_state) { sazumi_current = it }
+        return
+    }
+    fun close() {
+        if (sazumi_rows.size > 1) sazumi_current = null else sazumi_nav.back()
+    }
+    androidx.activity.compose.BackHandler { close() }
+    MyStoryViewer(sazumi_nav, sazumi_rows, sazumi_index, { sazumi_current = sazumi_rows[it].sazumi_story.sazumi_id }, { close() })
+}
+
+@Composable
+private fun MyStoryList(
+    sazumi_nav: Nav,
+    sazumi_rows: List<StorySummary>,
+    sazumi_state: androidx.compose.foundation.lazy.LazyListState,
+    sazumi_open: (String) -> Unit,
+) {
+    val sazumi_engine = LocalEngine.current
+    var sazumi_selection by remember { mutableStateOf(emptySet<String>()) }
+    var sazumi_confirm by remember { mutableStateOf(false) }
+    var sazumi_details by remember { mutableStateOf("") }
+    val sazumi_selected = remember(sazumi_rows, sazumi_selection) {
+        sazumi_selection.intersect(sazumi_rows.map { it.sazumi_story.sazumi_id }.toSet())
+    }
+    val sazumi_selecting = sazumi_selected.isNotEmpty()
+    androidx.activity.compose.BackHandler(sazumi_selecting) { sazumi_selection = emptySet() }
+    Box(Modifier.fillMaxSize().background(sazumi_paper)) {
+        Column(Modifier.fillMaxSize()) {
+            if (sazumi_selecting) {
+                Header("${sazumi_selected.size} selected", { sazumi_selection = emptySet() }) {
+                    IconButton(Icons.sazumi_trash, "Delete selected stories", sazumi_color = sazumi_wine) { sazumi_confirm = true }
+                }
+            } else {
+                Header("My story", { sazumi_nav.back() }) {
+                    IconButton(Icons.sazumi_plus, "Add story") { sazumi_nav.go("addstory") }
+                }
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().sides().navigationBarsPadding(), state = sazumi_state) {
+                items(sazumi_rows.asReversed(), key = { it.sazumi_story.sazumi_id }) { sazumi_row ->
+                    val sazumi_story = sazumi_row.sazumi_story
+                    val sazumi_id = sazumi_story.sazumi_id
+                    val sazumi_on = sazumi_id in sazumi_selected
+                    val sazumi_count = sazumi_row.sazumi_recipients
+                    val sazumi_audience = when {
+                        sazumi_count == 0 -> "Only me"
+                        sazumi_row.sazumi_audience == "0" -> "All friends"
+                        sazumi_row.sazumi_audience == "1" -> "Close friends"
+                        else -> "Shared with"
+                    }
+                    fun toggle() {
+                        sazumi_selection = if (sazumi_on) sazumi_selected - sazumi_id else sazumi_selected + sazumi_id
+                    }
+                    Row(
+                        Modifier.center().background(if (sazumi_on) sazumi_mine else Color.Transparent)
+                            .tap(sazumi_state = if (sazumi_on) "Selected" else null, sazumi_hold = { toggle() }) {
+                                if (sazumi_selecting) toggle() else sazumi_open(sazumi_id)
+                            }.padding(16.dp, 12.dp),
+                        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+                    ) {
+                        StoryThumbnail(sazumi_story, sazumi_on)
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Txt(if (sazumi_row.sazumi_views == 1) "1 view" else "${sazumi_row.sazumi_views} views",
+                                    Modifier.weight(1f, false), 16, 700)
+                                if (sazumi_row.sazumi_reactions > 0) Emoji("❤️", 16.dp)
+                            }
+                            Txt("${dayOf(sazumi_story.sazumi_at)}, ${hourOf(sazumi_story.sazumi_at)}", sazumi_size = 13, sazumi_color = sazumi_quiet)
+                            Txt(if (sazumi_count == 0) sazumi_audience else "$sazumi_audience · $sazumi_count",
+                                sazumi_size = 13, sazumi_weight = 600, sazumi_color = sazumi_soft)
+                        }
+                        if (!sazumi_selecting && sazumi_count > 0) {
+                            IconButton(Icons.sazumi_person, "Shared with", sazumi_size = 21.dp, sazumi_color = sazumi_quiet) {
+                                sazumi_details = sazumi_id
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (sazumi_details.isNotEmpty()) {
+            val sazumi_people by remember(sazumi_details) {
+                sazumi_engine.sazumi_dao.watchStoryRecipients(sazumi_details)
+            }.collectAsStateWithLifecycle(emptyList())
+            Popup({ sazumi_details = "" }) { sazumi_leave ->
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Txt("Shared with", Modifier.weight(1f), 20, 700)
+                    IconButton(Icons.sazumi_close, "Close") { sazumi_leave {} }
+                }
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(horizontal = 12.dp)) {
+                    items(sazumi_people, key = { it.sazumi_id }) { PersonLine(it) }
+                }
+            }
+        }
+        if (sazumi_confirm && sazumi_selecting) {
+            Ask(
+                if (sazumi_selected.size == 1) "Delete this story?" else "Delete ${sazumi_selected.size} stories?",
+                "This removes the selection for everyone.", "Delete", { sazumi_confirm = false },
+            ) {
+                sazumi_engine.deleteStories(sazumi_selected)
+                sazumi_selection = emptySet()
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoryThumbnail(sazumi_story: Story, sazumi_selected: Boolean) {
+    val sazumi_paint = sazumi_paints[sazumi_story.sazumi_color.coerceIn(0, sazumi_paints.lastIndex)]
+    Box(Modifier.size(58.dp)) {
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(sazumi_paint.sazumi_fill), Alignment.Center) {
+            if (sazumi_story.sazumi_kind == "photo") {
+                val sazumi_model = remember(sazumi_story.sazumi_file) { decodeInfo(sazumi_story.sazumi_file) }
+                AsyncImage(sazumi_model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Txt(sazumi_story.sazumi_text, Modifier.padding(5.dp), 10, 700, sazumi_paint.sazumi_ink,
+                    sazumi_align = TextAlign.Center, sazumi_lines = 2)
+            }
+        }
+        if (sazumi_selected) Box(
+            Modifier.align(Alignment.BottomEnd).size(24.dp).background(sazumi_paper, CircleShape)
+                .padding(2.dp).background(sazumi_plum, CircleShape), Alignment.Center,
+        ) { Glyph(Icons.sazumi_one, 15.dp, sazumi_color = Color.White) }
+    }
+}
+
+@Composable
+private fun MyStoryViewer(
+    sazumi_nav: Nav,
+    sazumi_rows: List<StorySummary>,
+    sazumi_index: Int,
+    sazumi_move: (Int) -> Unit,
+    sazumi_close: () -> Unit,
+) {
+    val sazumi_engine = LocalEngine.current
+    val sazumi_dao = sazumi_engine.sazumi_dao
+    val sazumi_me = sazumi_engine.sazumi_me
+    val sazumi_profile by remember { sazumi_engine.watchProfile() }.collectAsStateWithLifecycle(null)
+    var sazumi_open by remember { mutableStateOf(true) }
+    var sazumi_held by remember { mutableStateOf(false) }
+    var sazumi_asking by remember { mutableStateOf(false) }
+    val sazumi_stories = remember(sazumi_rows) { sazumi_rows.map { it.sazumi_story } }
     val sazumi_story = sazumi_stories[sazumi_index]
     val sazumi_ink = inkOf(sazumi_story)
     val sazumi_progress = remember(sazumi_story.sazumi_id) { mutableFloatStateOf(0f) }
@@ -426,12 +571,12 @@ fun MyStoryScreen(sazumi_nav: Nav) {
     val sazumi_sheet = sazumi_list + 64.dp
     LightBars(sazumi_ink == Color.White)
     PlayStory(sazumi_story, sazumi_open || sazumi_held || sazumi_asking, { sazumi_progress.floatValue = it }) {
-        if (sazumi_index < sazumi_stories.lastIndex) sazumi_at = sazumi_index + 1 else sazumi_nav.back()
+        if (sazumi_index < sazumi_stories.lastIndex) sazumi_move(sazumi_index + 1) else sazumi_close()
     }
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         StoryPicture(sazumi_story, Modifier.navigationBarsPadding().padding(bottom = sazumi_sheet + 24.dp), Modifier.padding(top = 90.dp, bottom = sazumi_sheet))
-        TapZones({ sazumi_held = it }, { sazumi_at = maxOf(0, sazumi_index - 1) }) {
-            if (sazumi_index < sazumi_stories.lastIndex) sazumi_at = sazumi_index + 1 else sazumi_nav.back()
+        TapZones({ sazumi_held = it }, { sazumi_move(maxOf(0, sazumi_index - 1)) }) {
+            if (sazumi_index < sazumi_stories.lastIndex) sazumi_move(sazumi_index + 1) else sazumi_close()
         }
         Column(Modifier.statusBarsPadding().sides().center().padding(top = 8.dp)) {
             Segments(sazumi_stories.size, sazumi_index, sazumi_ink) { sazumi_progress.floatValue }
@@ -439,7 +584,7 @@ fun MyStoryScreen(sazumi_nav: Nav) {
                 Avatar(sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_photo.orEmpty(), 42.dp, 14, sazumi_color = Color.White)
             }) {
                 IconButton(Icons.sazumi_plus, "Add to your story", sazumi_color = sazumi_ink) { sazumi_nav.go("addstory") }
-                IconButton(Icons.sazumi_close, "Close story", sazumi_color = sazumi_ink) { sazumi_nav.back() }
+                IconButton(Icons.sazumi_close, "Close story", sazumi_color = sazumi_ink, sazumi_action = sazumi_close)
             }
         }
         Column(
@@ -473,7 +618,7 @@ fun MyStoryScreen(sazumi_nav: Nav) {
     }
     if (sazumi_asking) Box(Modifier.fillMaxSize()) {
         Ask("Delete this story?", "It disappears for everyone.", "Delete story", sazumi_close = { sazumi_asking = false }) {
-            sazumi_engine.deleteStory(sazumi_story)
+            sazumi_engine.deleteStories(setOf(sazumi_story.sazumi_id))
         }
     }
 }
