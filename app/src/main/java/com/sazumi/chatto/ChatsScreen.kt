@@ -109,7 +109,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
     }
 
     Box(Modifier.fillMaxSize().background(sazumi_paper).onGloballyPositioned { sazumi_frame[0] = it }) {
-        Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
+        Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 20.dp, 16.dp),
                 Arrangement.spacedBy(10.dp),
@@ -199,6 +199,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
                     add(Choice(Icons.sazumi_trash, "Delete chat", true) { release { sazumi_doomed = sazumi_row } })
                 },
                 { release() },
+                sazumi_frosted = false,
             ) {
                 ChatLine(
                     sazumi_row, sazumi_me, sazumi_id in sazumi_online, null, sazumi_rings[sazumi_id],

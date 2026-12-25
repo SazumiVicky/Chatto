@@ -251,7 +251,7 @@ fun CallsScreen(sazumi_nav: Nav) {
     }
 
     Box(Modifier.fillMaxSize().background(sazumi_paper).onGloballyPositioned { sazumi_frame[0] = it }) {
-        Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
+        Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 12.dp, 16.dp).heightIn(min = 44.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -306,6 +306,7 @@ fun CallsScreen(sazumi_nav: Nav) {
                     Choice(Icons.sazumi_trash, "Delete call", true) { release { sazumi_engine.deleteMessage(sazumi_call) } },
                 ),
                 { release() },
+                sazumi_frosted = false,
             ) {
                 CallLogLine(
                     sazumi_call, sazumi_names[sazumi_call.sazumi_chat] ?: Person(sazumi_call.sazumi_chat), sazumi_call.sazumi_sender == sazumi_engine.sazumi_me,

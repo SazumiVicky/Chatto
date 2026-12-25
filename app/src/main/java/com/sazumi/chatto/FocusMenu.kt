@@ -51,7 +51,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -72,21 +71,16 @@ val LocalVeil = staticCompositionLocalOf<Animatable<Float, AnimationVector1D>> {
 @Composable
 fun rememberShown(sazumi_close: () -> Unit): Pair<Animatable<Float, AnimationVector1D>, (() -> Unit) -> Unit> {
     val sazumi_scope = rememberCoroutineScope()
-    val sazumi_veil = LocalVeil.current
     val sazumi_shown = remember { Animatable(0f) }
     val sazumi_gone = remember { booleanArrayOf(false) }
     LaunchedEffect(Unit) {
-        launch { sazumi_veil.animateTo(1f, quick()) }
         sazumi_shown.animateTo(1f, quick())
     }
     val sazumi_leave = { sazumi_after: () -> Unit ->
         if (!sazumi_gone[0]) {
             sazumi_gone[0] = true
             sazumi_scope.launch {
-                coroutineScope {
-                    launch { sazumi_veil.animateTo(0f, tween(120)) }
-                    sazumi_shown.animateTo(0f, tween(120))
-                }
+                sazumi_shown.animateTo(0f, tween(120))
                 sazumi_close()
                 sazumi_after()
             }
@@ -105,6 +99,7 @@ fun FocusMenu(
     sazumi_react: ((String) -> Unit)?,
     sazumi_choices: List<Choice>,
     sazumi_close: () -> Unit,
+    sazumi_frosted: Boolean = true,
     sazumi_bubble: @Composable () -> Unit,
 ) {
     BackHandler(onBack = sazumi_close)
@@ -115,10 +110,10 @@ fun FocusMenu(
         {
             Box(Modifier.pop(sazumi_shift, sazumi_side, 1f)) { if (sazumi_react != null) Reactions(sazumi_mark, sazumi_react) }
             Box(Modifier.clipToBounds()) { sazumi_bubble() }
-            Box(Modifier.pop(sazumi_shift, sazumi_side, 0f)) { Choices(sazumi_choices) }
+            Box(Modifier.pop(sazumi_shift, sazumi_side, 0f)) { Choices(sazumi_choices, sazumi_frosted) }
         },
         Modifier.fillMaxSize().graphicsLayer { clip = true }
-            .drawBehind { drawRect(sazumi_shade, alpha = sazumi_shift.value.coerceIn(0f, 1f)) }
+            .drawBehind { drawRect(if (sazumi_frosted) sazumi_shade else sazumi_dim, alpha = sazumi_shift.value.coerceIn(0f, 1f)) }
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close", onClick = sazumi_close),
     ) { sazumi_parts, sazumi_limits ->
         val sazumi_gap = 8.dp.roundToPx()
@@ -151,7 +146,7 @@ fun FocusMenu(
 fun BoxScope.DropMenu(sazumi_choices: List<Choice>, sazumi_close: () -> Unit) {
     val (sazumi_shift, sazumi_leave) = rememberShown(sazumi_close)
     Box(
-        Modifier.matchParentSize().drawBehind { drawRect(sazumi_shade, alpha = sazumi_shift.value.coerceIn(0f, 1f)) }
+        Modifier.matchParentSize().drawBehind { drawRect(sazumi_dim, alpha = sazumi_shift.value.coerceIn(0f, 1f)) }
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { sazumi_leave {} },
     )
     Box(Modifier.matchParentSize().safeDrawingPadding().center().padding(8.dp, 6.dp), Alignment.TopEnd) {
@@ -201,8 +196,10 @@ private fun Reactions(sazumi_mark: String?, sazumi_react: (String) -> Unit) {
 }
 
 @Composable
-private fun Choices(sazumi_choices: List<Choice>) = Column(
-    Modifier.width(242.dp).background(Color.White, RoundedCornerShape(14.dp)).padding(vertical = 6.dp),
+private fun Choices(sazumi_choices: List<Choice>, sazumi_frosted: Boolean = false) = Column(
+    Modifier.width(if (sazumi_frosted) 242.dp else 232.dp)
+        .background(Color.White, RoundedCornerShape(if (sazumi_frosted) 14.dp else 10.dp))
+        .padding(vertical = if (sazumi_frosted) 6.dp else 4.dp),
 ) {
     sazumi_choices.forEach { sazumi_choice ->
         Row(
@@ -210,7 +207,11 @@ private fun Choices(sazumi_choices: List<Choice>) = Column(
             Arrangement.spacedBy(20.dp), Alignment.CenterVertically,
         ) {
             Glyph(sazumi_choice.sazumi_icon, 23.dp, sazumi_color = if (sazumi_choice.sazumi_danger) sazumi_wine else sazumi_quiet)
-            Txt(sazumi_choice.sazumi_text, sazumi_size = 16, sazumi_color = if (sazumi_choice.sazumi_danger) sazumi_wine else sazumi_plum, sazumi_lines = 1)
+            Txt(
+                sazumi_choice.sazumi_text, sazumi_size = 16,
+                sazumi_color = if (sazumi_choice.sazumi_danger) sazumi_wine else sazumi_plum,
+                sazumi_lines = if (sazumi_frosted) 1 else Int.MAX_VALUE,
+            )
         }
     }
 }

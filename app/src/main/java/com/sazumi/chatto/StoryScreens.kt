@@ -426,7 +426,7 @@ fun MyStoryScreen(sazumi_nav: Nav) {
     PlayStory(sazumi_story, sazumi_open || sazumi_held || sazumi_asking, { sazumi_progress.floatValue = it }) {
         if (sazumi_index < sazumi_stories.lastIndex) sazumi_at = sazumi_index + 1 else sazumi_nav.back()
     }
-    Box(Modifier.fillMaxSize().frost(LocalVeil.current).background(Color.Black)) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
         StoryPicture(sazumi_story, Modifier.navigationBarsPadding().padding(bottom = sazumi_sheet + 24.dp), Modifier.padding(top = 90.dp, bottom = sazumi_sheet))
         TapZones({ sazumi_held = it }, { sazumi_at = maxOf(0, sazumi_index - 1) }) {
             if (sazumi_index < sazumi_stories.lastIndex) sazumi_at = sazumi_index + 1 else sazumi_nav.back()
@@ -546,7 +546,7 @@ fun AddStoryScreen(sazumi_nav: Nav) {
     val sazumi_fill by animateColorAsState(sazumi_paint.sazumi_fill, calm(), label = "paint")
     val sazumi_ink = if (sazumi_photo) sazumi_plum else sazumi_paint.sazumi_ink
     Box(Modifier.fillMaxSize().background(sazumi_paper)) {
-        Column(Modifier.fillMaxSize().frost(LocalVeil.current).safeDrawingPadding().center().padding(bottom = 8.dp)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().center().padding(bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(Icons.sazumi_close, "Close") { sazumi_nav.back() }
                 Txt("New story", Modifier.weight(1f).padding(end = 44.dp), 18, 700, sazumi_align = TextAlign.Center)

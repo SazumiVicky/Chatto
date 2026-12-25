@@ -1,6 +1,5 @@
 package com.sazumi.chatto
 
-import android.os.Build
 import android.text.format.DateFormat
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -562,7 +561,7 @@ fun Page(
     sazumi_end: @Composable () -> Unit = {},
     sazumi_head: @Composable () -> Unit = {},
     sazumi_content: @Composable ColumnScope.() -> Unit,
-) = Column(Modifier.fillMaxSize().frost(LocalVeil.current).background(if (sazumi_cards) sazumi_pale else sazumi_paper)) {
+) = Column(Modifier.fillMaxSize().background(if (sazumi_cards) sazumi_pale else sazumi_paper)) {
     Header(sazumi_title, sazumi_back, sazumi_end)
     Box(Modifier.weight(1f)) {
         Stack(if (sazumi_tall) Dp.Infinity else 0.dp, sazumi_head) {
@@ -616,7 +615,7 @@ fun SettingRow(
     if (sazumi_divider) Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
 }
 
-private val sazumi_dim = if (Build.VERSION.SDK_INT >= 31) Color(0x403A2620) else Color(0x803A2620)
+internal val sazumi_dim = Color(0x66000000)
 
 @Composable
 fun BoxScope.Popup(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnScope.((() -> Unit) -> Unit) -> Unit) {
@@ -625,23 +624,24 @@ fun BoxScope.Popup(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnS
         Modifier.matchParentSize().graphicsLayer { alpha = sazumi_shown.value }.background(sazumi_dim)
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { sazumi_leave {} }
     )
-    Box(Modifier.matchParentSize().safeDrawingPadding().padding(28.dp, 16.dp), Alignment.Center) {
+    Box(Modifier.matchParentSize().safeDrawingPadding().padding(24.dp, 16.dp), Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 356.dp).fillMaxWidth()
+            Modifier.widthIn(max = 336.dp).fillMaxWidth()
                 .graphicsLayer {
                     alpha = sazumi_shown.value
                     scaleX = .95f + .05f * sazumi_shown.value
                     scaleY = scaleX
                 }
                 .clickable(remember { MutableInteractionSource() }, null, onClick = {})
-                .background(Color.White, RoundedCornerShape(20.dp))
-                .verticalScroll(rememberScrollState()).padding(12.dp, 22.dp, 12.dp, 10.dp),
+                .clip(RoundedCornerShape(12.dp)).background(Color.White)
+                .verticalScroll(rememberScrollState()).padding(10.dp, 20.dp, 10.dp, 6.dp),
         ) { sazumi_content(sazumi_leave) }
     }
 }
 
 class Act(val sazumi_text: String, val sazumi_danger: Boolean = false, val sazumi_action: () -> Unit = {})
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BoxScope.Ask(
     sazumi_title: String,
@@ -650,19 +650,33 @@ fun BoxScope.Ask(
     sazumi_icon: ImageVector? = null,
     sazumi_close: () -> Unit,
 ) = Popup(sazumi_close) { sazumi_leave ->
-    if (sazumi_icon != null) Image(sazumi_icon, null, Modifier.padding(start = 12.dp, bottom = 12.dp).size(40.dp))
-    Txt(sazumi_title, Modifier.padding(horizontal = 12.dp), 20, 700)
-    if (sazumi_text.isNotEmpty()) Txt(sazumi_text, Modifier.padding(12.dp, 10.dp, 12.dp, 0.dp), 16, sazumi_color = sazumi_soft, sazumi_line_height = 1.4f)
+    Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        if (sazumi_icon != null) Image(sazumi_icon, null, Modifier.size(24.dp))
+        Txt(sazumi_title, Modifier.weight(1f), 20, 700, sazumi_line_height = 1.25f)
+    }
+    if (sazumi_text.isNotEmpty()) Txt(
+        sazumi_text, Modifier.padding(12.dp, 8.dp, 12.dp, 0.dp), 16,
+        sazumi_color = sazumi_soft, sazumi_line_height = 1.375f,
+    )
     val sazumi_buttons = @Composable {
         sazumi_acts.forEach { sazumi_act ->
             Box(
-                Modifier.tap { sazumi_leave(sazumi_act.sazumi_action) }.heightIn(min = 48.dp).padding(12.dp, 6.dp),
+                Modifier.tap { sazumi_leave(sazumi_act.sazumi_action) }.widthIn(min = 48.dp).heightIn(min = 48.dp).padding(12.dp, 6.dp),
                 Alignment.Center,
-            ) { Txt(sazumi_act.sazumi_text, sazumi_size = 16, sazumi_weight = 700, sazumi_color = if (sazumi_act.sazumi_danger) sazumi_wine else sazumi_plum) }
+            ) {
+                Txt(
+                    sazumi_act.sazumi_text, sazumi_size = 15, sazumi_weight = 700,
+                    sazumi_color = if (sazumi_act.sazumi_danger) sazumi_wine else sazumi_plum,
+                    sazumi_align = TextAlign.End,
+                )
+            }
         }
     }
-    if (sazumi_acts.size > 2) Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.End) { sazumi_buttons() }
-    else Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(4.dp, Alignment.End)) { sazumi_buttons() }
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+        maxItemsInEachRow = if (sazumi_acts.size > 2) 1 else 2,
+    ) { sazumi_buttons() }
 }
 
 @Composable
