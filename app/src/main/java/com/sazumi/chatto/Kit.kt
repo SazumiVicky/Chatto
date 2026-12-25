@@ -690,8 +690,8 @@ fun BoxScope.Ask(
 
 @Composable
 fun BoxScope.OfficialNote(sazumi_close: () -> Unit) = Ask(
-    "Official account",
-    "This is the verified, official account of Chatto. Only the Chatto team can use this username, and the badge confirms you are talking to us.",
+    "Verified account",
+    "This account belongs to the Chatto team.",
     listOf(Act("OK")), sazumi_badge, sazumi_close,
 )
 

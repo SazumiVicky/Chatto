@@ -128,9 +128,9 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
     fun hangUp() {
         sazumi_scope.launch {
             when (active()?.sazumi_phase) {
-                CallPhase.Ringing -> close("Call declined", "Declined call", true)
+                CallPhase.Ringing -> close("Call declined", "Declined call", true, sazumi_dismiss = true)
                 null -> Unit
-                else -> close("Call ended", "Cancelled call", true)
+                else -> close("Call ended", "Cancelled call", true, sazumi_dismiss = true)
             }
         }
     }
@@ -307,7 +307,7 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
 
     @SuppressLint("WakelockTimeout")
     @Suppress("DEPRECATION")
-    private fun route(sazumi_loud: Boolean) {
+    private fun route(sazumi_loud: Boolean, sazumi_ending: Boolean = false) {
         if (Build.VERSION.SDK_INT >= 31) {
             val sazumi_device = sazumi_audio.availableCommunicationDevices
                 .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
@@ -316,7 +316,7 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
         } else {
             sazumi_audio.isSpeakerphoneOn = sazumi_loud
         }
-        runCatching { if (sazumi_loud) sazumi_ear.release() else sazumi_ear.acquire() }
+        if (!sazumi_ending) runCatching { if (sazumi_loud) sazumi_ear.release() else sazumi_ear.acquire() }
     }
 
     private fun quiet() {
@@ -324,26 +324,17 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
         sazumi_tone = null
     }
 
-    private fun close(sazumi_note: String, sazumi_record: String, sazumi_tell: Boolean) {
+    private fun close(sazumi_note: String, sazumi_record: String, sazumi_tell: Boolean, sazumi_dismiss: Boolean = false) {
         val sazumi_call = active() ?: return
         val sazumi_talked = sazumi_call.sazumi_since > 0
         val sazumi_seconds = if (sazumi_talked) ((SystemClock.elapsedRealtime() - sazumi_call.sazumi_since) / 1000).toInt().coerceAtLeast(1) else 0
-        sazumi_now.value = sazumi_call.copy(sazumi_phase = CallPhase.Ended, sazumi_note = sazumi_note)
+        sazumi_now.value = if (sazumi_dismiss) null else sazumi_call.copy(sazumi_phase = CallPhase.Ended, sazumi_note = sazumi_note)
+        sazumi_lost?.cancel()
+        sazumi_work?.cancel()
+        sazumi_renewal?.cancel()
         sazumi_answering.value = ""
         sazumi_offer = ""
         sazumi_early.clear()
-        sazumi_renewal?.cancel()
-        Notifier.hush(sazumi_app)
-        quiet()
-        sazumi_line?.close()
-        sazumi_line = null
-        if (sazumi_call.sazumi_phase != CallPhase.Ringing) {
-            route(false)
-            runCatching { sazumi_ear.release() }
-            sazumi_audio.mode = AudioManager.MODE_NORMAL
-            sazumi_audio.abandonAudioFocusRequest(sazumi_focus)
-            sazumi_app.stopService(Intent(sazumi_app, CallService::class.java))
-        }
         sazumi_scope.launch {
             if (sazumi_tell) sazumi_engine.sendCall(sazumi_call.sazumi_person, sazumi_call.sazumi_id, "end")
             sazumi_engine.logCall(
@@ -351,12 +342,22 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
                 if (sazumi_talked) "Voice call" else sazumi_record, sazumi_seconds,
             )
         }
-        sazumi_scope.launch {
+        if (!sazumi_dismiss) sazumi_scope.launch {
             delay(1600)
             sazumi_now.update { if (it?.sazumi_id == sazumi_call.sazumi_id) null else it }
         }
-        sazumi_lost?.cancel()
-        sazumi_work?.cancel()
+        val sazumi_previous = sazumi_line
+        sazumi_line = null
+        runCatching { Notifier.hush(sazumi_app) }
+        runCatching { quiet() }
+        if (sazumi_call.sazumi_phase != CallPhase.Ringing) {
+            runCatching { if (sazumi_ear.isHeld) sazumi_ear.release() }
+            runCatching { route(false, sazumi_ending = true) }
+            runCatching { sazumi_audio.mode = AudioManager.MODE_NORMAL }
+            runCatching { sazumi_audio.abandonAudioFocusRequest(sazumi_focus) }
+            runCatching { sazumi_app.stopService(Intent(sazumi_app, CallService::class.java)) }
+        }
+        sazumi_previous?.close()
     }
 }
 

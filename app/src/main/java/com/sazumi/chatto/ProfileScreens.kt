@@ -216,7 +216,20 @@ private fun FaceRow(sazumi_photo: String, sazumi_picture: ByteArray?, sazumi_pic
     }
 }
 
-private val sazumi_username_rule = Regex("^[a-z0-9_]{3,20}$")
+private val sazumi_username_rule = Regex("^[a-z0-9_]{5,10}$")
+
+private fun String.profileLength() = codePointCount(0, length)
+
+private fun String.profileLimit(sazumi_limit: Int) =
+    if (profileLength() <= sazumi_limit) this else substring(0, offsetByCodePoints(0, sazumi_limit))
+
+@Composable
+private fun ProfileLabel(sazumi_title: String, sazumi_length: Int, sazumi_limit: Int) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Txt(sazumi_title, Modifier.weight(1f), sazumi_weight = 700)
+        Txt("$sazumi_length/$sazumi_limit", sazumi_size = 13, sazumi_color = if (sazumi_length > sazumi_limit) sazumi_wine else sazumi_quiet)
+    }
+}
 
 @Composable
 fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
@@ -285,11 +298,13 @@ fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
             }) { sazumi_picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         }
     }) {
-        Txt("Name", Modifier.padding(bottom = 8.dp), sazumi_weight = 700)
+        val sazumi_name_length = sazumi_name.trim().profileLength()
+        val sazumi_bio_length = sazumi_about.trim().profileLength()
+        ProfileLabel("Name", sazumi_name_length, 25)
         Field(
             sazumi_name, "Your name", Modifier.fillMaxWidth(), "Name",
             sazumi_keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-        ) { sazumi_name = it.take(40) }
+        ) { sazumi_name = it.profileLimit(maxOf(25, sazumi_name.profileLength())) }
         Txt("Username", Modifier.padding(top = 15.dp, bottom = 8.dp), sazumi_weight = 700)
         val sazumi_official = sazumi_old?.sazumi_official == true
         if (sazumi_official) {
@@ -298,14 +313,20 @@ fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
                 Alignment.CenterStart,
             ) { Named(sazumi_username, true, sazumi_weight = 500) }
         } else Field(
-            sazumi_username, "3 to 20 letters, numbers or _", Modifier.fillMaxWidth(), "Username",
+            sazumi_username, "5 to 10 letters, numbers or _", Modifier.fillMaxWidth(), "Username",
             sazumi_keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next, autoCorrectEnabled = false),
-        ) { sazumi_username = it.trim().removePrefix("@").lowercase().take(20) }
+        ) {
+            val sazumi_next = it.trim().removePrefix("@").lowercase().take(maxOf(10, sazumi_username.length))
+            if (sazumi_next != sazumi_username) {
+                sazumi_check = ""
+                sazumi_username = sazumi_next
+            }
+        }
         val sazumi_note = if (sazumi_official) "An official username can’t be changed." else when (sazumi_check) {
             "ok" -> "@$sazumi_username is yours"
             "wait" -> "Checking…"
             "taken" -> "That username is taken."
-            "rule" -> "Use 3 to 20 letters a–z, numbers or _."
+            "rule" -> "Use 5 to 10 letters a–z, numbers or _."
             "offline" -> "Can’t check right now. We’ll check when you save."
             else -> "Friends type this exactly to find you."
         }
@@ -313,17 +334,19 @@ fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
             sazumi_note, Modifier.padding(top = 7.dp), 14, 600,
             if (sazumi_official) sazumi_quiet else if (sazumi_check == "ok") sazumi_sure else if (sazumi_check == "taken" || sazumi_check == "rule") sazumi_wine else sazumi_quiet,
         )
-        Txt("About", Modifier.padding(top = 15.dp, bottom = 8.dp), sazumi_weight = 700)
+        Spacer(Modifier.padding(top = 15.dp))
+        ProfileLabel("Bio", sazumi_bio_length, 50)
         Field(
-            sazumi_about, "A few words, if you like", Modifier.fillMaxWidth(), "About", sazumi_lines = 3,
+            sazumi_about, "Write a short bio", Modifier.fillMaxWidth(), "Bio", sazumi_lines = 3,
             sazumi_keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        ) { sazumi_about = it.take(100) }
+        ) { sazumi_about = it.profileLimit(maxOf(50, sazumi_about.profileLength())) }
         if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), 14, 600, sazumi_wine)
         Spacer(Modifier.weight(1f))
         MainButton(
             if (sazumi_busy) "Saving…" else if (sazumi_first) "Start chatting" else "Save",
             Modifier.padding(top = 20.dp),
-            !sazumi_busy && sazumi_name.isNotBlank() && (sazumi_check == "ok" || sazumi_check == "offline"),
+            !sazumi_busy && sazumi_name_length in 1..25 && sazumi_bio_length in 1..50 &&
+                (sazumi_check == "ok" || sazumi_check == "offline"),
         ) {
             sazumi_busy = true
             sazumi_problem = ""

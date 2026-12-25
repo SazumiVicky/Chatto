@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 private val sazumi_tabs = setOf("chats", "calls")
 
 class Nav(private val sazumi_stack: SnapshotStateList<String>) {
+    var sazumi_story_photo: ByteArray? = null
     val sazumi_top get() = sazumi_stack.last()
     val sazumi_deep get() = sazumi_stack.size > 1
     var sazumi_way = 1
@@ -136,6 +137,13 @@ private fun Home(sazumi_wanted: String, sazumi_handled: () -> Unit) {
     }
     val sazumi_nav = remember(sazumi_stack) { Nav(sazumi_stack) }
     val sazumi_holder = rememberSaveableStateHolder()
+    val sazumi_editing_story = "addstory" in sazumi_stack
+    LaunchedEffect(sazumi_editing_story) {
+        if (!sazumi_editing_story) {
+            sazumi_holder.removeState("addstory")
+            sazumi_nav.sazumi_story_photo = null
+        }
+    }
     LaunchedEffect(sazumi_wanted) {
         if (sazumi_wanted.isNotEmpty()) {
             sazumi_nav.swap("room:$sazumi_wanted")

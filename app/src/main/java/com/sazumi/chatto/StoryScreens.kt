@@ -12,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -139,8 +137,12 @@ private fun StoryPicture(sazumi_story: Story, sazumi_caption: Modifier, sazumi_t
         } else {
             BoxWithConstraints(sazumi_text_space.fillMaxSize(), Alignment.Center) {
                 Txt(
-                    sazumi_story.sazumi_text, Modifier.widthIn(max = 600.dp).padding(horizontal = 32.dp), if (maxHeight < 360.dp) 26 else 40, 800,
-                    sazumi_paint.sazumi_ink, 1.15f, -.03f, TextAlign.Center,
+                    sazumi_story.sazumi_text, Modifier.widthIn(max = 600.dp).padding(horizontal = 24.dp),
+                    when {
+                        maxHeight < 300.dp || sazumi_story.sazumi_text.length > 60 -> 22
+                        maxWidth < 340.dp || sazumi_story.sazumi_text.length > 30 -> 26
+                        else -> 32
+                    }, 700, sazumi_paint.sazumi_ink, 1.25f, -.01f, TextAlign.Center,
                 )
             }
         }
@@ -493,12 +495,18 @@ private fun BoxScope.Audience(
             Modifier.fillMaxWidth().tap(sazumi_role = Role.RadioButton, sazumi_state = if (sazumi_on) "Selected" else "Not selected") {
                 sazumi_pick(sazumi_index)
                 sazumi_leave { if (sazumi_index == 1 && sazumi_close == 0) sazumi_choose() }
-            }.heightIn(min = 60.dp).padding(start = 12.dp, end = 12.dp),
-            Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+            }.heightIn(min = 60.dp).padding(12.dp, 6.dp),
+            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
+            Box(
+                Modifier.size(20.dp).border(2.dp, if (sazumi_on) sazumi_berry else sazumi_quiet, CircleShape),
+                Alignment.Center,
+            ) {
+                if (sazumi_on) Box(Modifier.size(10.dp).background(sazumi_berry, CircleShape))
+            }
             Column(Modifier.weight(1f)) {
-                Txt(sazumi_audiences[sazumi_index], sazumi_size = 16, sazumi_weight = if (sazumi_on) 700 else 600)
-                Txt(sazumi_note, sazumi_size = 14, sazumi_color = sazumi_quiet)
+                Txt(sazumi_audiences[sazumi_index], sazumi_size = 16, sazumi_weight = 600)
+                Txt(sazumi_note, sazumi_size = 13, sazumi_color = sazumi_quiet)
             }
             if (sazumi_index == 1) {
                 Box(
@@ -507,9 +515,8 @@ private fun BoxScope.Audience(
                         sazumi_leave(sazumi_choose)
                     }.heightIn(min = 44.dp).padding(horizontal = 8.dp),
                     Alignment.Center,
-                ) { Txt("Edit", sazumi_weight = 700) }
+                ) { Txt("Edit", sazumi_weight = 700, sazumi_color = sazumi_wine) }
             }
-            Box(Modifier.size(22.dp)) { if (sazumi_on) Glyph(Icons.sazumi_one, 22.dp) }
         }
     }
 }
@@ -523,12 +530,14 @@ fun AddStoryScreen(sazumi_nav: Nav) {
     var sazumi_text by rememberSaveable { mutableStateOf("") }
     var sazumi_audience by rememberSaveable { mutableIntStateOf(0) }
     var sazumi_choosing by remember { mutableStateOf(false) }
-    var sazumi_picture by remember { mutableStateOf<ByteArray?>(null) }
+    var sazumi_picture by remember { mutableStateOf(sazumi_nav.sazumi_story_photo) }
     var sazumi_busy by remember { mutableStateOf(false) }
     var sazumi_problem by remember { mutableStateOf("") }
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
-    val sazumi_friends = sazumi_people.filter { it.sazumi_state == Person.sazumi_friend && !it.sazumi_blocked }
-    val sazumi_close_count = sazumi_friends.count { it.sazumi_close }
+    val sazumi_friends = remember(sazumi_people) {
+        sazumi_people.filter { it.sazumi_state == Person.sazumi_friend && !it.sazumi_blocked }
+    }
+    val sazumi_close_count = remember(sazumi_friends) { sazumi_friends.count { it.sazumi_close } }
     val sazumi_picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { sazumi_uri ->
         if (sazumi_uri != null) sazumi_scope.launch {
             val sazumi_new = withContext(Dispatchers.IO) { Media.compress(sazumi_context, sazumi_uri, 1600) }
@@ -536,6 +545,7 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                 sazumi_problem = "That photo can’t be opened."
             } else {
                 sazumi_picture = sazumi_new.sazumi_bytes
+                sazumi_nav.sazumi_story_photo = sazumi_picture
                 sazumi_text = ""
                 sazumi_problem = ""
             }
@@ -544,17 +554,23 @@ fun AddStoryScreen(sazumi_nav: Nav) {
     val sazumi_paint = sazumi_paints[sazumi_color]
     val sazumi_photo = sazumi_picture != null
     val sazumi_fill by animateColorAsState(sazumi_paint.sazumi_fill, calm(), label = "paint")
-    val sazumi_ink = if (sazumi_photo) sazumi_plum else sazumi_paint.sazumi_ink
+    val sazumi_ink = if (sazumi_photo) Color.White else sazumi_paint.sazumi_ink
     Box(Modifier.fillMaxSize().background(sazumi_paper)) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().center().padding(bottom = 8.dp)) {
-            Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(4.dp, 2.dp, 16.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(Icons.sazumi_close, "Close") { sazumi_nav.back() }
-                Txt("New story", Modifier.weight(1f).padding(end = 44.dp), 18, 700, sazumi_align = TextAlign.Center)
+                Txt("New story", Modifier.weight(1f), 18, 700, sazumi_lines = 1)
+                Txt("${sazumi_text.length}/90", sazumi_size = 13, sazumi_color = sazumi_quiet)
             }
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(if (sazumi_photo) Color.Black else sazumi_fill)) {
-                val sazumi_size = if (sazumi_photo) 20 else if (maxHeight < 260.dp) 24 else 36
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(14.dp)).background(if (sazumi_photo) Color.Black else sazumi_fill)) {
+                val sazumi_size = when {
+                    sazumi_photo -> 17
+                    maxHeight < 220.dp || sazumi_text.length > 60 -> 22
+                    sazumi_text.length > 30 || maxWidth < 320.dp -> 26
+                    else -> 32
+                }
                 if (sazumi_photo) AsyncImage(sazumi_picture, "Your photo", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                val sazumi_style = styleOf(sazumi_size, 800, sazumi_ink, 1.18f, -.03f, TextAlign.Center)
+                val sazumi_style = styleOf(sazumi_size, if (sazumi_photo) 600 else 700, sazumi_ink, 1.25f, -.01f, TextAlign.Center)
                 BasicTextField(
                     sazumi_text,
                     { sazumi_text = it.take(90) },
@@ -566,14 +582,14 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                     cursorBrush = SolidColor(sazumi_ink),
                     decorationBox = { sazumi_inner ->
                         Box(
-                            Modifier.fillMaxWidth().background(if (sazumi_photo) Color.White else Color.Transparent, RoundedCornerShape(16.dp))
-                                .heightIn(min = if (sazumi_photo) 54.dp else 120.dp).padding(12.dp),
+                            Modifier.fillMaxWidth().background(if (sazumi_photo) Color(0x99000000) else Color.Transparent, RoundedCornerShape(12.dp))
+                                .heightIn(min = if (sazumi_photo) 48.dp else 120.dp).padding(10.dp),
                             Alignment.Center,
                         ) {
                             if (sazumi_text.isEmpty()) {
                                 Txt(
-                                    if (sazumi_photo) "Add a caption" else "Type something", Modifier.fillMaxWidth(), sazumi_size, 800,
-                                    sazumi_ink.copy(alpha = .75f), 1.18f, -.03f, TextAlign.Center,
+                                    if (sazumi_photo) "Add a caption" else "Tap to type", Modifier.fillMaxWidth(), if (sazumi_photo) 17 else 22, 600,
+                                    sazumi_ink.copy(alpha = .72f), 1.25f, 0f, TextAlign.Center,
                                 )
                             }
                             Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) { sazumi_inner() }
@@ -582,47 +598,55 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                 )
             }
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp, 14.dp, 16.dp, 4.dp),
-                Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+                Modifier.center(340.dp).padding(8.dp, 6.dp, 8.dp, 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(
+                    Modifier.weight(1f).heightIn(min = 48.dp).tap("Add a photo") {
+                        sazumi_picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }, Alignment.Center,
+                ) { Glyph(Icons.sazumi_picture, 24.dp, sazumi_color = if (sazumi_photo) sazumi_wine else sazumi_plum) }
                 sazumi_paints.forEachIndexed { sazumi_index, sazumi_option ->
                     val sazumi_on = sazumi_index == sazumi_color && !sazumi_photo
-                    val sazumi_ring by animateColorAsState(if (sazumi_on) sazumi_berry else Color.White, quick(), label = "ring")
                     Box(
-                        Modifier.size(48.dp).tap(sazumi_option.sazumi_name, sazumi_state = if (sazumi_on) "Selected" else null) {
+                        Modifier.weight(1f).heightIn(min = 48.dp).tap(sazumi_option.sazumi_name, sazumi_state = if (sazumi_on) "Selected" else null) {
                             sazumi_color = sazumi_index
                             sazumi_picture = null
-                        }.border(2.5.dp, sazumi_ring, CircleShape).padding(6.dp).background(sazumi_option.sazumi_fill, CircleShape),
-                    )
+                            sazumi_nav.sazumi_story_photo = null
+                        }, Alignment.Center,
+                    ) {
+                        Box(Modifier.size(36.dp).border(2.dp, if (sazumi_on) sazumi_plum else Color.Transparent, CircleShape)
+                            .padding(5.dp).background(sazumi_option.sazumi_fill, CircleShape))
+                    }
                 }
-                Box(
-                    Modifier.size(48.dp).tap("Add a photo") {
-                        sazumi_picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }.background(sazumi_field, CircleShape),
-                    Alignment.Center,
-                ) { Glyph(Icons.sazumi_picture, 22.dp, sazumi_color = sazumi_berry) }
             }
+            if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(16.dp, 0.dp, 16.dp, 6.dp), 14, 600, sazumi_wine)
             Row(
-                Modifier.fillMaxWidth().tap { sazumi_choosing = true }.heightIn(min = 56.dp).padding(horizontal = 20.dp),
-                Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
-                Txt("Who can see it", Modifier.weight(1f), sazumi_weight = 600)
-                Txt(sazumi_audiences[sazumi_audience], sazumi_color = sazumi_quiet)
-                Glyph(Icons.sazumi_next, 17.dp, sazumi_color = sazumi_quiet)
-            }
-            if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(20.dp, 0.dp, 20.dp, 6.dp), 15, 600, sazumi_wine)
-            MainButton(
-                "Share story", Modifier.padding(horizontal = 20.dp),
-                sazumi_ready = !sazumi_busy && (sazumi_photo || sazumi_text.isNotBlank()) && (sazumi_audience != 1 || sazumi_close_count > 0),
-            ) {
-                sazumi_busy = true
-                sazumi_scope.launch {
-                    runCatching { sazumi_engine.shareStory(sazumi_text.trim(), sazumi_color, sazumi_picture, sazumi_audience) }
-                        .onSuccess { sazumi_nav.home() }.onFailure { sazumi_problem = explain(it) }
-                    sazumi_busy = false
+                Row(
+                    Modifier.weight(1.6f).heightIn(min = 52.dp).tap("Who can see it") { sazumi_choosing = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f, false).padding(end = 6.dp)) {
+                        Txt(sazumi_audiences[sazumi_audience], sazumi_weight = 700)
+                        Txt("Visible for 24 hours", sazumi_size = 12, sazumi_color = sazumi_quiet)
+                    }
+                    Glyph(Icons.sazumi_next, 16.dp, sazumi_color = sazumi_quiet)
+                }
+                MainButton(
+                    if (sazumi_busy) "Sharing…" else "Share", Modifier.weight(1f),
+                    sazumi_ready = !sazumi_busy && (sazumi_photo || sazumi_text.isNotBlank()) && (sazumi_audience != 1 || sazumi_close_count > 0),
+                ) {
+                    sazumi_busy = true
+                    sazumi_scope.launch {
+                        runCatching { sazumi_engine.shareStory(sazumi_text.trim(), sazumi_color, sazumi_picture, sazumi_audience) }
+                            .onSuccess { sazumi_nav.home() }.onFailure { sazumi_problem = explain(it) }
+                        sazumi_busy = false
+                    }
                 }
             }
-            Txt("Disappears after 24 hours", Modifier.fillMaxWidth().padding(top = 9.dp), 14, sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center)
         }
         if (sazumi_choosing) {
             Audience(

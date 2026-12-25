@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -200,14 +200,14 @@ private fun Tools(sazumi_call: CallNow, sazumi_calls: Calls, sazumi_accept: () -
 }
 
 @Composable
-private fun Toggle(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolean, sazumi_action: () -> Unit) {
+private fun RowScope.Toggle(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolean, sazumi_action: () -> Unit) {
     val sazumi_fill by animateColorAsState(if (sazumi_on) sazumi_plum else Color.White, quick(), label = "fill")
     val sazumi_ink by animateColorAsState(if (sazumi_on) Color.White else sazumi_plum, quick(), label = "ink")
     Tool(sazumi_icon, sazumi_text, sazumi_fill, sazumi_ink, 0f, if (sazumi_on) "On" else "Off", sazumi_action)
 }
 
 @Composable
-private fun Tool(
+private fun RowScope.Tool(
     sazumi_icon: ImageVector,
     sazumi_text: String,
     sazumi_fill: Color,
@@ -216,7 +216,7 @@ private fun Tool(
     sazumi_state: String? = null,
     sazumi_action: () -> Unit,
 ) = Column(
-    Modifier.width(92.dp).tap(sazumi_state = sazumi_state, sazumi_action = sazumi_action),
+    Modifier.weight(1f).tap(sazumi_state = sazumi_state, sazumi_action = sazumi_action),
     Arrangement.spacedBy(9.dp), Alignment.CenterHorizontally,
 ) {
     Box(Modifier.size(68.dp).background(sazumi_fill, CircleShape), Alignment.Center) {
