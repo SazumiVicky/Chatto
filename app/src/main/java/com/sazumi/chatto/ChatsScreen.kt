@@ -41,8 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -159,20 +157,20 @@ fun ChatsScreen(sazumi_nav: Nav) {
 }
 
 @Composable
-fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Row(
-    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 6.dp, 16.dp, 12.dp)
-        .shadow(14.dp, RoundedCornerShape(34.dp), ambientColor = sazumi_berry, spotColor = sazumi_berry)
-        .background(Color.White, RoundedCornerShape(34.dp)).padding(8.dp, 7.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
+fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Column(Modifier.fillMaxWidth().background(Color.White)) {
     val sazumi_chats = sazumi_tab == "chats"
-    Tab(if (sazumi_chats) Icons.sazumi_chats else Icons.sazumi_chats_line, "Chats", sazumi_chats, Modifier.weight(1f)) { sazumi_nav.home() }
-    Box(
-        Modifier.size(56.dp).tap("New chat") { sazumi_nav.go("new") }
-            .background(Brush.linearGradient(listOf(Color(0xFF0A8DB0), Color(0xFF076A8A))), CircleShape),
-        Alignment.Center,
-    ) { Glyph(Icons.sazumi_plus, 26.dp, sazumi_color = Color.White) }
-    Tab(if (sazumi_chats) Icons.sazumi_phone else Icons.sazumi_phone_full, "Calls", !sazumi_chats, Modifier.weight(1f)) { sazumi_nav.go("calls") }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
+    Row(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 9.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Tab(if (sazumi_chats) Icons.sazumi_chats else Icons.sazumi_chats_line, "Chats", sazumi_chats, Modifier.weight(1f)) { sazumi_nav.home() }
+        Box(
+            Modifier.size(52.dp).tap("New chat") { sazumi_nav.go("new") }.background(sazumi_berry, RoundedCornerShape(18.dp)),
+            Alignment.Center,
+        ) { Glyph(Icons.sazumi_plus, 25.dp, sazumi_color = Color.White) }
+        Tab(if (sazumi_chats) Icons.sazumi_phone else Icons.sazumi_phone_full, "Calls", !sazumi_chats, Modifier.weight(1f)) { sazumi_nav.go("calls") }
+    }
 }
 
 @Composable
@@ -182,25 +180,23 @@ private fun Tab(
     sazumi_on: Boolean,
     sazumi_modifier: Modifier,
     sazumi_action: () -> Unit,
-) = Column(
-    sazumi_modifier.tap(sazumi_role = Role.Tab, sazumi_state = if (sazumi_on) "Selected" else null, sazumi_action = sazumi_action)
-        .heightIn(min = 54.dp),
-    Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-    Alignment.CenterHorizontally,
+) = Box(
+    sazumi_modifier.tap(sazumi_role = Role.Tab, sazumi_state = if (sazumi_on) "Selected" else null, sazumi_action = sazumi_action),
+    Alignment.Center,
 ) {
     val sazumi_ink = if (sazumi_on) sazumi_rose else sazumi_quiet
     val sazumi_grow = remember { Animatable(0f) }
-    LaunchedEffect(sazumi_on) { if (sazumi_on) sazumi_grow.animateTo(1f, tween(380, easing = sazumi_spring)) }
-    Box(Modifier.size(60.dp, 31.dp), Alignment.Center) {
-        if (sazumi_on) {
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                scaleX = .5f + .5f * sazumi_grow.value
-                alpha = sazumi_grow.value.coerceIn(0f, 1f)
-            }.background(sazumi_peach, RoundedCornerShape(16.dp)))
-        }
-        Glyph(sazumi_icon, 23.dp, sazumi_color = sazumi_ink)
+    LaunchedEffect(sazumi_on) { if (sazumi_on) sazumi_grow.animateTo(1f, tween(300, easing = sazumi_smooth)) }
+    if (sazumi_on) {
+        Box(Modifier.matchParentSize().graphicsLayer {
+            scaleX = .7f + .3f * sazumi_grow.value
+            alpha = sazumi_grow.value
+        }.background(sazumi_cream, RoundedCornerShape(18.dp)))
     }
-    Txt(sazumi_text, sazumi_size = 12, sazumi_weight = if (sazumi_on) 800 else 600, sazumi_color = sazumi_ink, sazumi_lines = 1)
+    Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 8.dp), Arrangement.spacedBy(9.dp), Alignment.CenterVertically) {
+        Glyph(sazumi_icon, 23.dp, sazumi_color = sazumi_ink)
+        Txt(sazumi_text, sazumi_size = 15, sazumi_weight = if (sazumi_on) 800 else 600, sazumi_color = sazumi_ink, sazumi_lines = 1)
+    }
 }
 
 @Composable

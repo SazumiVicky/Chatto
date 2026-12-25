@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,6 +93,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -175,11 +177,12 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
         if (it != null) sazumi_sending = it
     }
 
-    fun release() {
+    fun release(sazumi_after: () -> Unit = {}) {
         if (sazumi_shift.targetValue == 0f) return
         sazumi_scope.launch {
             sazumi_shift.animateTo(0f, tween(180, easing = sazumi_smooth))
             sazumi_held = null
+            sazumi_after()
         }
     }
 
@@ -352,11 +355,10 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
             FocusMenu(
                 sazumi_holding, sazumi_own, sazumi_shift, sazumi_mark,
                 if (sazumi_can) ({ sazumi_emoji ->
-                    sazumi_engine.love(sazumi_message, sazumi_emoji != sazumi_mark, sazumi_emoji)
-                    release()
+                    release { sazumi_engine.love(sazumi_message, sazumi_emoji != sazumi_mark, sazumi_emoji) }
                 }) else null,
                 buildList {
-                    if (sazumi_can) add(Choice(Icons.sazumi_reply, "Reply") { sazumi_reply = sazumi_message.sazumi_id; release() })
+                    if (sazumi_can) add(Choice(Icons.sazumi_reply, "Reply") { release { sazumi_reply = sazumi_message.sazumi_id } })
                     if (sazumi_talk && sazumi_message.sazumi_text.isNotEmpty()) {
                         add(Choice(Icons.sazumi_copy, "Copy") { copy(sazumi_context, sazumi_message.sazumi_text); release() })
                     }
@@ -365,7 +367,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         release()
                     })
                 },
-                ::release,
+                { release() },
             ) {
                 BubbleBody(
                     sazumi_message, sazumi_own, if (sazumi_chat?.sazumi_group == true) nameOf(sazumi_message, sazumi_names, sazumi_me) else "",
@@ -519,10 +521,9 @@ private fun ColumnScope.Bubble(
     LaunchedEffect(Unit) { sazumi_enter.animateTo(1f, tween(if (sazumi_own) 460 else 420, easing = androidx.compose.animation.core.LinearEasing)) }
     val sazumi_place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val sazumi_loved = sazumi_loves.any { it.sazumi_person == sazumi_me }
-    val sazumi_photo = sazumi_message.sazumi_type == "photo" || sazumi_message.sazumi_type == "video"
-    val sazumi_badge = sazumi_loves.isNotEmpty() || sazumi_photo && !sazumi_own && !sazumi_request
-    Box(
-        Modifier.align(if (sazumi_own) Alignment.End else Alignment.Start).padding(bottom = if (sazumi_badge) 12.dp else 0.dp).graphicsLayer {
+    val sazumi_born = remember { SystemClock.uptimeMillis() }
+    Column(
+        Modifier.align(if (sazumi_own) Alignment.End else Alignment.Start).graphicsLayer {
             val sazumi_at = sazumi_enter.value
             if (sazumi_at < 1f) {
                 transformOrigin = TransformOrigin(if (sazumi_own) 1f else 0f, 1f)
@@ -545,6 +546,7 @@ private fun ColumnScope.Bubble(
             }
             if (sazumi_lifted) alpha = 0f
         },
+        horizontalAlignment = if (sazumi_own) Alignment.End else Alignment.Start,
     ) {
         BubbleBody(
             sazumi_message, sazumi_own, sazumi_name, sazumi_quote, sazumi_player, sazumi_request,
@@ -559,9 +561,9 @@ private fun ColumnScope.Bubble(
                 onClick = sazumi_open,
             ),
         )
-        if (sazumi_badge) {
-            LoveBadge(sazumi_loved, sazumi_loves, sazumi_photo, Modifier.align(Alignment.BottomStart).offset(8.dp, 20.dp)) {
-                if (!sazumi_request) sazumi_engine.love(sazumi_message, !sazumi_loved)
+        if (sazumi_loves.isNotEmpty()) {
+            LoveBadge(sazumi_loved, sazumi_loves, remember { SystemClock.uptimeMillis() - sazumi_born < 600 }) {
+                if (!sazumi_request) sazumi_engine.love(sazumi_message, !sazumi_loved, it)
             }
         }
     }
@@ -688,49 +690,23 @@ private fun Stamp(sazumi_message: Message, sazumi_own: Boolean, sazumi_ink: Colo
 }
 
 @Composable
-private fun LoveBadge(sazumi_loved: Boolean, sazumi_loves: List<Love>, sazumi_photo: Boolean, sazumi_modifier: Modifier, sazumi_flip: () -> Unit) {
-    val sazumi_count = sazumi_loves.size
+private fun LoveBadge(sazumi_loved: Boolean, sazumi_loves: List<Love>, sazumi_calm: Boolean, sazumi_flip: (String) -> Unit) {
     val sazumi_marks = sazumi_loves.map { it.sazumi_emoji.ifEmpty { "❤️" } }.distinct().take(3)
-    val sazumi_first = remember { sazumi_loved }
-    var sazumi_touched by remember { mutableStateOf(false) }
-    val sazumi_burst = remember { Animatable(1f) }
-    LaunchedEffect(sazumi_loved) {
-        if (sazumi_loved != sazumi_first) sazumi_touched = true
-        if (sazumi_loved && sazumi_touched) {
-            sazumi_burst.snapTo(0f)
-            sazumi_burst.animateTo(1f, tween(600, easing = sazumi_out))
-        }
-    }
-    Box(
-        sazumi_modifier.widthIn(min = 48.dp).height(48.dp).tap(
-            if (sazumi_photo) "Love this photo" else "Love this message", sazumi_state = if (sazumi_loved) "Loved" else "Not loved", sazumi_action = sazumi_flip,
-        ),
-        Alignment.Center,
+    Row(
+        Modifier.layout { sazumi_part, sazumi_limits ->
+            val sazumi_size = sazumi_part.measure(sazumi_limits)
+            val sazumi_lap = 5.dp.roundToPx()
+            layout(sazumi_size.width, sazumi_size.height - sazumi_lap) { sazumi_size.place(0, -sazumi_lap) }
+        }.padding(horizontal = 8.dp).zoom(rememberPop(sazumi_marks, sazumi_calm)).tap(
+            if (sazumi_loved) "Remove your reaction" else "React with ${sazumi_marks.first()}",
+            sazumi_state = sazumi_marks.joinToString(" "),
+        ) { sazumi_flip(sazumi_marks.first()) }
+            .background(sazumi_paper, RoundedCornerShape(16.dp)).padding(2.dp)
+            .background(if (sazumi_loved) sazumi_peach else sazumi_theirs, RoundedCornerShape(14.dp)).padding(8.dp, 3.dp),
+        Arrangement.spacedBy(3.dp), Alignment.CenterVertically,
     ) {
-        Canvas(Modifier.size(6.dp)) {
-            val sazumi_at = sazumi_burst.value
-            if (sazumi_at < 1f) {
-                val sazumi_grow = .2f + 1.3f * sazumi_at
-                listOf(0f to -30f, 26f to -15f, 26f to 15f, 0f to 30f, -26f to 15f, -26f to -15f).forEachIndexed { sazumi_index, (sazumi_x, sazumi_y) ->
-                    val sazumi_color = listOf(sazumi_coral, Color(0xFFFFC23D), sazumi_berry)[sazumi_index % 3]
-                    drawCircle(
-                        sazumi_color, 3.dp.toPx() * sazumi_grow,
-                        center + Offset(sazumi_x.dp.toPx() * sazumi_grow, sazumi_y.dp.toPx() * sazumi_grow), 1f - sazumi_at,
-                    )
-                }
-            }
-        }
-        Row(
-            Modifier.widthIn(min = 42.dp).heightIn(min = 28.dp).background(sazumi_paper, RoundedCornerShape(17.dp)).padding(3.dp)
-                .background(sazumi_theirs, RoundedCornerShape(14.dp)).padding(horizontal = 6.dp),
-            Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
-        ) {
-            if (sazumi_marks.any { it != "❤️" }) sazumi_marks.forEach { Txt(it, sazumi_size = 14, sazumi_lines = 1) } else Glyph(
-                if (sazumi_count > 0) Icons.sazumi_heart_full else Icons.sazumi_heart, 17.dp,
-                Modifier.padding(vertical = 2.dp).zoom(rememberPop(sazumi_loved, true)), sazumi_berry,
-            )
-            if (sazumi_count > 1) Txt("$sazumi_count", sazumi_size = 12, sazumi_weight = 700)
-        }
+        sazumi_marks.forEach { Txt(it, sazumi_size = 14, sazumi_lines = 1) }
+        if (sazumi_loves.size > 1) Txt("${sazumi_loves.size}", sazumi_size = 12, sazumi_weight = 700)
     }
 }
 

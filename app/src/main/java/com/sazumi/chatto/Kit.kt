@@ -51,9 +51,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -85,6 +85,9 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import java.util.Calendar
 import java.util.Date
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 val sazumi_plum = Color(0xFF0B2E45)
 val sazumi_berry = Color(0xFF087A9F)
@@ -109,30 +112,21 @@ private val sazumi_palette = listOf(
     Color(0xFFD6D9F8), Color(0xFFA9E3EA), Color(0xFFD5E4EB),
 )
 
-private val sazumi_water = Brush.verticalGradient(listOf(Color(0xFFA5E1F1), Color(0xFFD6F3F4)))
+private val sazumi_water = Brush.linearGradient(listOf(Color(0xFF86D9F3), Color(0xFFB4E8F6), Color(0xFFD3F5EE)))
 
 fun Modifier.sea(sazumi_drift: State<Float>? = null) = drawWithCache {
-    val sazumi_long = size.width.coerceAtLeast(1f)
-    fun wave(sazumi_level: Float, sazumi_tall: Float) = Path().apply {
-        var sazumi_x = -sazumi_long
-        moveTo(sazumi_x, sazumi_level)
-        while (sazumi_x < size.width) {
-            quadraticTo(sazumi_x + sazumi_long * .25f, sazumi_level - sazumi_tall, sazumi_x + sazumi_long * .5f, sazumi_level)
-            quadraticTo(sazumi_x + sazumi_long * .75f, sazumi_level + sazumi_tall, sazumi_x + sazumi_long, sazumi_level)
-            sazumi_x += sazumi_long
-        }
-        lineTo(sazumi_x, size.height)
-        lineTo(-sazumi_long, size.height)
-        close()
-    }
-    val sazumi_tall = minOf(size.height * .16f, 34.dp.toPx())
-    val sazumi_back = wave(size.height * .58f, sazumi_tall)
-    val sazumi_front = wave(size.height * .76f, sazumi_tall * .8f)
+    val sazumi_wide = maxOf(size.width, size.height).coerceAtLeast(1f) * .6f
+    val sazumi_light = Brush.radialGradient(listOf(Color(0x99FFFFFF), Color(0x00FFFFFF)), Offset.Zero, sazumi_wide)
+    val sazumi_mint = Brush.radialGradient(listOf(Color(0x8C7DEBD8), Color(0x007DEBD8)), Offset.Zero, sazumi_wide)
     onDrawBehind {
-        val sazumi_at = sazumi_drift?.value ?: .2f
+        val sazumi_turn = (sazumi_drift?.value ?: 0f) * 2 * PI.toFloat()
         drawRect(sazumi_water)
-        translate(sazumi_long * sazumi_at) { drawPath(sazumi_back, Color.White, .26f) }
-        translate(sazumi_long * ((1.45f - sazumi_at) % 1f)) { drawPath(sazumi_front, Color.White, .3f) }
+        translate(size.width * (.1f + .12f * sin(sazumi_turn)), size.height * (.95f - .1f * cos(sazumi_turn))) {
+            drawCircle(sazumi_mint, sazumi_wide, Offset.Zero)
+        }
+        translate(size.width * (.88f - .14f * sin(sazumi_turn)), size.height * (.1f + .08f * cos(sazumi_turn))) {
+            drawCircle(sazumi_light, sazumi_wide, Offset.Zero)
+        }
     }
 }
 
@@ -260,7 +254,8 @@ object Icons {
     val sazumi_search = icon(2.2f, circle(11f, 11f, 6.5f), "M16 16l4.500 4.500")
     val sazumi_plus = icon(2.8f, "M12 5v14M5 12h14")
     val sazumi_plus_thin = icon(2.6f, "M12 5v14M5 12h14")
-    val sazumi_chats = icon(2f, "M5 5L9 7H15L19 5L20 12C20 16 17 18 13 18H10L6 21V17C4.500 15.500 4 14 4 12Z", sazumi_filled = true)
+    private const val sazumi_talk = "M7.500 4H16.500A4.500 4.500 0 0 1 21 8.500V12.500A4.500 4.500 0 0 1 16.500 17H12L7.500 20.500V17A4.500 4.500 0 0 1 3 12.500V8.500A4.500 4.500 0 0 1 7.500 4Z"
+    val sazumi_chats = icon(2.1f, sazumi_talk, sazumi_filled = true)
     val sazumi_person = icon(2f, circle(12f, 8f, 4f), "M4 20.500C4.500 16.500 7.500 14.500 12 14.500S19.500 16.500 20 20.500")
     val sazumi_back = icon(2.8f, "M15 5l-7 7 7 7")
     val sazumi_close = icon(2.6f, "M6 6l12 12M18 6L6 18")
@@ -319,7 +314,7 @@ object Icons {
         "M5 4H9L11 9L8.500 10.500C9.500 13 11 14.500 13.500 15.500L15 13L20 15V19C20 20 19 21 18 21C10 20.500 3.500 14 3 6C3 5 4 4 5 4Z",
         sazumi_filled = true,
     )
-    val sazumi_chats_line = icon(2f, "M5 5L9 7H15L19 5L20 12C20 16 17 18 13 18H10L6 21V17C4.500 15.500 4 14 4 12Z")
+    val sazumi_chats_line = icon(2.1f, sazumi_talk)
 }
 
 @Composable
