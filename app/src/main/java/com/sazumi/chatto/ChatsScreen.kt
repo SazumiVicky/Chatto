@@ -78,7 +78,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
     val sazumi_born = remember(sazumi_filter, sazumi_chats == null) { if (sazumi_fresh) SystemClock.uptimeMillis() else 0L }
     LaunchedEffect(sazumi_chats == null) { if (sazumi_chats != null) sazumi_fresh = false }
 
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(sazumi_paper)) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 28.dp, 28.dp)).background(sazumi_peach)
                 .statusBarsPadding().padding(20.dp, 20.dp, 20.dp, 16.dp),
@@ -157,8 +157,8 @@ fun ChatsScreen(sazumi_nav: Nav) {
 }
 
 @Composable
-fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Column(Modifier.fillMaxWidth().background(Color.White)) {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF3E3E3)))
+fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Column(Modifier.fillMaxWidth().background(sazumi_paper)) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp, 16.dp, 10.dp),
         Arrangement.SpaceEvenly,
@@ -307,7 +307,7 @@ private fun ChatLine(
             val sazumi_preview = Notifier.preview(sazumi_type, sazumi_row.sazumi_last_text.orEmpty(), sazumi_row.sazumi_last_seconds ?: 0)
                 .replace('\n', ' ')
             when {
-                sazumi_own -> "You: ${if (sazumi_type == "voice" || sazumi_type == "photo") sazumi_preview.replaceFirstChar { it.lowercase() } else sazumi_preview}"
+                sazumi_own -> "You: ${if (sazumi_type in sazumi_media_types) sazumi_preview.replaceFirstChar { it.lowercase() } else sazumi_preview}"
                 sazumi_chat.sazumi_group && sazumi_type != "notice" && sazumi_type != "call" -> "${sazumi_row.sazumi_last_name.orEmpty().ifEmpty { "New person" }}: $sazumi_preview"
                 else -> sazumi_preview
             }

@@ -38,8 +38,9 @@ object Backup {
         while (true) {
             val sazumi_messages = sazumi_dao.messagePage(500, sazumi_skip)
             if (sazumi_messages.isEmpty()) break
-            sazumi_messages.mapNotNullTo(sazumi_names) { decodeInfo(it.sazumi_file)?.sazumi_name }
-            writePart(sazumi_out, BackupPart(sazumi_me, sazumi_messages = sazumi_messages))
+            val sazumi_kept = sazumi_messages.filter { !it.sazumi_once }
+            sazumi_kept.mapNotNullTo(sazumi_names) { decodeInfo(it.sazumi_file)?.sazumi_name }
+            writePart(sazumi_out, BackupPart(sazumi_me, sazumi_messages = sazumi_kept))
             sazumi_skip += sazumi_messages.size
         }
         sazumi_dao.loves().chunked(2000).forEach { writePart(sazumi_out, BackupPart(sazumi_me, sazumi_loves = it)) }

@@ -253,7 +253,7 @@ fun CallsScreen(sazumi_nav: Nav) {
     val sazumi_calls by remember { sazumi_engine.sazumi_dao.watchCalls() }.collectAsStateWithLifecycle(null)
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
     val sazumi_names = remember(sazumi_people) { sazumi_people.associateBy { it.sazumi_id } }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(sazumi_paper)) {
         Box(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 28.dp, 28.dp)).background(sazumi_peach)
                 .statusBarsPadding().padding(20.dp, 20.dp, 20.dp, 18.dp).heightIn(min = 48.dp),

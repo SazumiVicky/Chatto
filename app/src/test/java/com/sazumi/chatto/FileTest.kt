@@ -95,6 +95,13 @@ class FileTest {
     }
 
     @Test
+    fun mediaTypesAreToldApart() {
+        fun of(sazumi_type: String) = Message(sazumi_file, sazumi_friend, sazumi_me, sazumi_type, sazumi_at = 1)
+        assertEquals(listOf(false, false, true, true), listOf("photo", "video", "once_photo", "once_video").map { of(it).sazumi_once })
+        assertEquals(listOf(false, true, false, true), listOf("photo", "video", "once_photo", "once_video").map { of(it).sazumi_video })
+    }
+
+    @Test
     fun statusOnlyMovesForward() {
         assertEquals(Status.sazumi_waiting, Status.raise(Status.sazumi_waiting, listOf(1, 0)))
         assertEquals(Status.sazumi_sent, Status.raise(Status.sazumi_waiting, listOf(1, 1)))

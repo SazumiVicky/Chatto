@@ -66,6 +66,13 @@ data class TypingNow(val sazumi_person: String, val sazumi_at: Long)
 
 const val sazumi_day = 86_400_000L
 
+val sazumi_media_types = setOf("photo", "video", "voice", "once_photo", "once_video")
+
+val sazumi_reactions = listOf(
+    "👍", "❤️", "😂", "😮", "😢", "🙏", "🎉", "🔥", "🥰", "😍", "😭", "😡",
+    "👏", "💯", "🤔", "😴", "😎", "🤝", "👀", "✨", "💔", "🤣", "😘", "🐱",
+)
+
 class Engine(private val sazumi_app: Application) {
     private val sazumi_scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> })
     private val sazumi_db by lazy { Vault.open(sazumi_app) }
@@ -87,6 +94,9 @@ class Engine(private val sazumi_app: Application) {
     private val sazumi_restart = MutableStateFlow(0)
     private val sazumi_typed = HashMap<String, Long>()
     private val sazumi_call_news = ArrayList<Pair<String, Payload>>()
+    private var sazumi_friends_wait = 0L
+    private val sazumi_pack_lock = Mutex()
+    val sazumi_packing = MutableStateFlow<List<String>>(emptyList())
     val sazumi_calls = Calls(sazumi_app, this)
     val sazumi_updates = Updates(sazumi_app)
 
@@ -308,6 +318,7 @@ class Engine(private val sazumi_app: Application) {
         if (sazumi_stage.value != Stage.Home) return@withLock
         sazumi_server.fresh()
         if (!ownsAccount()) return@withLock
+        attempt { syncFriends() }
         val sazumi_news = ArrayList<Message>()
         try {
             while (true) {
@@ -326,6 +337,34 @@ class Engine(private val sazumi_app: Application) {
         sazumi_out.trySend(Unit)
         attempt { registerPush() }
         attempt { upkeep() }
+    }
+
+    private suspend fun syncFriends() {
+        if (now() < sazumi_friends_wait) return
+        sazumi_friends_wait = now() + 60_000
+        val sazumi_saved = sazumi_dao.setting("friends")
+        if (sazumi_saved == null) {
+            val sazumi_rows = sazumi_server.friends()
+            val sazumi_blocked = sazumi_server.blocked()
+            tx {
+                sazumi_rows.forEach { sazumi_row ->
+                    sazumi_dao.addPerson(Person(sazumi_row.sazumi_friend, sazumi_close = sazumi_row.sazumi_close))
+                    openChat(sazumi_row.sazumi_friend)
+                }
+                sazumi_blocked.forEach { sazumi_row ->
+                    sazumi_dao.addPerson(Person(sazumi_row.sazumi_target))
+                    sazumi_dao.person(sazumi_row.sazumi_target)?.let { sazumi_dao.updatePerson(it.copy(sazumi_blocked = true)) }
+                }
+            }
+        }
+        val sazumi_mine = sazumi_dao.people().filter { it.sazumi_state == Person.sazumi_friend }
+            .map { FriendRow(it.sazumi_id, it.sazumi_close) }.sortedBy { it.sazumi_friend }
+        val sazumi_text = sazumi_mine.joinToString(",") { "${it.sazumi_friend}:${it.sazumi_close}" }
+        if (sazumi_text != sazumi_saved) {
+            if (sazumi_mine.isNotEmpty()) sazumi_server.saveFriends(sazumi_mine)
+            put("friends", sazumi_text)
+        }
+        sazumi_friends_wait = 0
     }
 
     private fun takeCalls() {
@@ -397,8 +436,9 @@ class Engine(private val sazumi_app: Application) {
 
     private fun handle(sazumi_sender: String, sazumi_payload: Payload): Message? {
         when (sazumi_payload.sazumi_type) {
-            "text", "photo", "voice", "story_reply" -> return takeMessage(sazumi_sender, sazumi_payload)
+            "text", "story_reply", in sazumi_media_types -> return takeMessage(sazumi_sender, sazumi_payload)
             "love" -> takeLove(sazumi_sender, sazumi_payload)
+            "opened" -> takeOpened(sazumi_sender, sazumi_payload)
             "receipt" -> takeReceipt(sazumi_sender, sazumi_payload)
             "story" -> takeStory(sazumi_sender, sazumi_payload)
             "story_view", "story_love" -> takeStoryView(sazumi_sender, sazumi_payload)
@@ -432,7 +472,7 @@ class Engine(private val sazumi_app: Application) {
             )
         }
         val sazumi_file = sazumi_payload.sazumi_file?.takeIf { it.belongsTo(sazumi_sender) }
-        val sazumi_media = sazumi_payload.sazumi_type == "photo" || sazumi_payload.sazumi_type == "voice"
+        val sazumi_media = sazumi_payload.sazumi_type in sazumi_media_types
         if (sazumi_media && sazumi_file == null) return null
         val sazumi_message = Message(
             sazumi_payload.sazumi_id,
@@ -459,8 +499,22 @@ class Engine(private val sazumi_app: Application) {
         val sazumi_message = sazumi_dao.message(sazumi_payload.sazumi_target) ?: return
         val sazumi_chat = sazumi_dao.chat(sazumi_message.sazumi_chat) ?: return
         if (sazumi_chat.sazumi_id != sazumi_sender && sazumi_sender !in sazumi_chat.sazumi_people) return
-        if (sazumi_payload.sazumi_on) sazumi_dao.addLove(Love(sazumi_message.sazumi_id, sazumi_sender))
+        val sazumi_emoji = sazumi_payload.sazumi_text.takeIf { it in sazumi_reactions }.orEmpty()
+        if (sazumi_payload.sazumi_on) sazumi_dao.putLove(Love(sazumi_message.sazumi_id, sazumi_sender, sazumi_emoji))
         else sazumi_dao.dropLove(sazumi_message.sazumi_id, sazumi_sender)
+    }
+
+    private fun takeOpened(sazumi_sender: String, sazumi_payload: Payload) {
+        val sazumi_message = sazumi_dao.message(sazumi_payload.sazumi_target)
+            ?.takeIf { it.sazumi_once && it.sazumi_sender == sazumi_me } ?: return
+        val sazumi_chat = sazumi_dao.chat(sazumi_message.sazumi_chat) ?: return
+        if (sazumi_sender !in recipients(sazumi_chat)) return
+        if (sazumi_chat.sazumi_group) {
+            sazumi_dao.localMessage(sazumi_message.sazumi_id, Message.sazumi_opened)
+        } else {
+            decodeInfo(sazumi_message.sazumi_file)?.let { sazumi_dao.addTrash(Trash(it.sazumi_path)) }
+            sazumi_dao.finishOnce(sazumi_message.sazumi_id)
+        }
     }
 
     private fun takeReceipt(sazumi_sender: String, sazumi_payload: Payload) {
@@ -648,6 +702,7 @@ class Engine(private val sazumi_app: Application) {
             if (!sazumi_local.exists()) throw Gone()
             sazumi_server.uploadSealed(sazumi_row.sazumi_file, sazumi_local.readBytes())
             sazumi_dao.dropUpload(sazumi_row.sazumi_file)
+            if (sazumi_dao.message(sazumi_row.sazumi_message)?.sazumi_once == true) sazumi_local.delete()
         }
         var sazumi_ready_row = sazumi_row
         if (sazumi_row.sazumi_locked.isEmpty()) {
@@ -870,15 +925,42 @@ class Engine(private val sazumi_app: Application) {
         }
     }
 
-    fun sendPhoto(sazumi_chat: String, sazumi_uri: Uri, sazumi_reply: String = "") = act {
-        val sazumi_picture = Media.compress(sazumi_app, sazumi_uri, 1600) ?: return@act
-        post(
-            sazumi_chat,
-            Payload(
-                newId(), "photo", wire(sazumi_chat), now(), "", seal(sazumi_picture.sazumi_bytes, "chat"), sazumi_reply,
-                sazumi_width = sazumi_picture.sazumi_width, sazumi_height = sazumi_picture.sazumi_height,
-            ),
-        )
+    fun sendMedia(sazumi_chat: String, sazumi_uri: Uri, sazumi_once: Boolean, sazumi_reply: String, sazumi_warn: (String) -> Unit) = act {
+        val sazumi_moving = Media.isVideo(sazumi_app, sazumi_uri)
+        sazumi_packing.update { it + sazumi_chat }
+        try {
+            val sazumi_picture = if (sazumi_moving) {
+                sazumi_pack_lock.withLock { Media.video(sazumi_app, sazumi_uri) }
+            } else {
+                Media.compress(sazumi_app, sazumi_uri, 1600)
+            } ?: return@act sazumi_warn(if (sazumi_moving) "This video can’t be prepared on your phone. Try another one." else "This photo can’t be opened.")
+            post(
+                sazumi_chat,
+                Payload(
+                    newId(), (if (sazumi_once) "once_" else "") + if (sazumi_moving) "video" else "photo", wire(sazumi_chat), now(), "",
+                    seal(sazumi_picture.sazumi_bytes, "chat"), sazumi_reply, sazumi_seconds = sazumi_picture.sazumi_seconds,
+                    sazumi_width = sazumi_picture.sazumi_width, sazumi_height = sazumi_picture.sazumi_height,
+                ),
+            )
+        } catch (sazumi_error: TooLong) {
+            sazumi_warn("Videos can be up to 3 minutes long. Trim it and try again.")
+        } finally {
+            sazumi_packing.update { it - sazumi_chat }
+        }
+    }
+
+    suspend fun openOnce(sazumi_id: String): ByteArray? = withContext(Dispatchers.IO) {
+        val sazumi_message = sazumi_dao.message(sazumi_id)
+            ?.takeIf { it.sazumi_once && it.sazumi_local == 1 && it.sazumi_sender != sazumi_me } ?: return@withContext null
+        val sazumi_info = decodeInfo(sazumi_message.sazumi_file) ?: return@withContext null
+        val sazumi_plain = runCatching { plainOf(sazumi_info) }.getOrNull() ?: return@withContext null
+        tx {
+            sazumi_dao.finishOnce(sazumi_id)
+            queue(sazumi_message.sazumi_sender, Payload(newId(), "opened", wire(sazumi_message.sazumi_chat), now(), sazumi_target = sazumi_id), true)
+        }
+        fileOf(sazumi_info).delete()
+        flush()
+        sazumi_plain
     }
 
     fun sendVoice(sazumi_chat: String, sazumi_voice: Voice, sazumi_reply: String = "") = act {
@@ -891,15 +973,15 @@ class Engine(private val sazumi_app: Application) {
         )
     }
 
-    fun love(sazumi_message: Message, sazumi_on: Boolean) = act {
+    fun love(sazumi_message: Message, sazumi_on: Boolean, sazumi_emoji: String = "") = act {
         tx {
-            if (sazumi_on) sazumi_dao.addLove(Love(sazumi_message.sazumi_id, sazumi_me))
+            if (sazumi_on) sazumi_dao.putLove(Love(sazumi_message.sazumi_id, sazumi_me, sazumi_emoji))
             else sazumi_dao.dropLove(sazumi_message.sazumi_id, sazumi_me)
             val sazumi_chat = sazumi_dao.chat(sazumi_message.sazumi_chat) ?: return@tx
             recipients(sazumi_chat).forEach {
                 queue(
                     it,
-                    Payload(newId(), "love", wire(sazumi_chat.sazumi_id), now(), sazumi_target = sazumi_message.sazumi_id, sazumi_on = sazumi_on),
+                    Payload(newId(), "love", wire(sazumi_chat.sazumi_id), now(), sazumi_emoji, sazumi_target = sazumi_message.sazumi_id, sazumi_on = sazumi_on),
                     true,
                 )
             }
@@ -933,6 +1015,7 @@ class Engine(private val sazumi_app: Application) {
             sazumi_dao.updatePerson(filled(sazumi_person, sazumi_row).copy(sazumi_state = Person.sazumi_friend))
             openChat(sazumi_row.sazumi_id)
         }
+        look()
     }
 
     suspend fun openWith(sazumi_person: String) = withContext(Dispatchers.IO) { tx { openChat(sazumi_person) } }
@@ -950,6 +1033,7 @@ class Engine(private val sazumi_app: Application) {
             sazumi_dao.person(sazumi_chat)?.let { sazumi_dao.updatePerson(it.copy(sazumi_state = Person.sazumi_friend)) }
         }
         sazumi_files.trySend(Unit)
+        look()
         seen(sazumi_chat)
     }
 

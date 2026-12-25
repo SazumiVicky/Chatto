@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.io.File
 import java.security.KeyStore
@@ -23,7 +25,12 @@ object Vault {
         val sazumi_password = "x'" + sazumi_secret.joinToString("") { "%02x".format(it) } + "'"
         return Room.databaseBuilder(sazumi_context, ChattoDb::class.java, sazumi_database)
             .openHelperFactory(SupportOpenHelperFactory(sazumi_password.toByteArray()))
+            .addMigrations(sazumi_emoji)
             .build()
+    }
+
+    private val sazumi_emoji = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE Love ADD COLUMN sazumi_emoji TEXT NOT NULL DEFAULT ''")
     }
 
     private fun databaseKey(sazumi_context: Context): ByteArray {

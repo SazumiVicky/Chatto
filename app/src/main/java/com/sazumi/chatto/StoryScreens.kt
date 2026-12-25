@@ -498,7 +498,7 @@ fun AddStoryScreen(sazumi_nav: Nav) {
     val sazumi_photo = sazumi_picture != null
     val sazumi_fill by animateColorAsState(sazumi_paint.sazumi_fill, tween(300), label = "paint")
     val sazumi_ink = if (sazumi_photo) sazumi_plum else sazumi_paint.sazumi_ink
-    Column(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().padding(16.dp, 14.dp, 16.dp, 22.dp)) {
+    Column(Modifier.fillMaxSize().background(sazumi_paper).safeDrawingPadding().padding(16.dp, 14.dp, 16.dp, 22.dp)) {
         Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             IconButton(Icons.sazumi_close, "Close", Modifier.align(Alignment.CenterStart).offset(x = (-10).dp)) { sazumi_nav.back() }
             Txt("New story", Modifier.align(Alignment.Center), 19, 800, sazumi_spacing = -.02f)

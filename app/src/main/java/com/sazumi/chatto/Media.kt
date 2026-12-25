@@ -6,28 +6,49 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.AudioAttributes
 import android.media.MediaDataSource
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.exifinterface.media.ExifInterface
+import androidx.media3.common.Effect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.InAppMp4Muxer
+import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import kotlin.coroutines.resume
 import kotlin.math.sqrt
 
-class Picture(val sazumi_bytes: ByteArray, val sazumi_width: Int, val sazumi_height: Int)
+class Picture(val sazumi_bytes: ByteArray, val sazumi_width: Int, val sazumi_height: Int, val sazumi_seconds: Int = 0)
+
+class TooLong : Exception()
 
 class Voice(val sazumi_bytes: ByteArray, val sazumi_seconds: Int, val sazumi_wave: List<Int>)
 
@@ -71,6 +92,97 @@ object Media {
             postRotate((sazumi_exif?.rotationDegrees ?: 0).toFloat())
         }
         return Bitmap.createBitmap(sazumi_raw, 0, 0, sazumi_raw.width, sazumi_raw.height, sazumi_matrix, true)
+    }
+
+    private val sazumi_frames = LruCache<String, Bitmap>(16)
+
+    fun isVideo(sazumi_context: Context, sazumi_uri: Uri) = sazumi_context.contentResolver.getType(sazumi_uri)?.startsWith("video/") == true
+
+    fun frame(sazumi_engine: Engine, sazumi_info: SealedInfo): Bitmap? = sazumi_frames[sazumi_info.sazumi_path] ?: runCatching {
+        frameOf { it.setDataSource(MemorySource(sazumi_engine.plainOf(sazumi_info))) }
+    }.getOrNull()?.also { sazumi_frames.put(sazumi_info.sazumi_path, it) }
+
+    fun frame(sazumi_context: Context, sazumi_uri: Uri): Bitmap? =
+        runCatching { frameOf { it.setDataSource(sazumi_context, sazumi_uri) } }.getOrNull()
+
+    private fun frameOf(sazumi_open: (MediaMetadataRetriever) -> Unit): Bitmap? = read(sazumi_open) { sazumi_reader ->
+        sazumi_reader.getFrameAtTime(0)?.let {
+            val sazumi_scale = minOf(1f, 720f / maxOf(it.width, it.height))
+            Bitmap.createScaledBitmap(it, (it.width * sazumi_scale).toInt().coerceAtLeast(1), (it.height * sazumi_scale).toInt().coerceAtLeast(1), true)
+        }
+    }
+
+    private fun <T> read(sazumi_open: (MediaMetadataRetriever) -> Unit, sazumi_use: (MediaMetadataRetriever) -> T): T {
+        val sazumi_reader = MediaMetadataRetriever()
+        try {
+            sazumi_open(sazumi_reader)
+            return sazumi_use(sazumi_reader)
+        } finally {
+            sazumi_reader.release()
+        }
+    }
+
+    suspend fun video(sazumi_context: Context, sazumi_uri: Uri): Picture? {
+        val sazumi_shape = runCatching {
+            read({ it.setDataSource(sazumi_context, sazumi_uri) }) { sazumi_reader ->
+                fun number(sazumi_key: Int) = sazumi_reader.extractMetadata(sazumi_key)?.toIntOrNull() ?: 0
+                val sazumi_side = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) % 180 != 0
+                val sazumi_wide = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                val sazumi_tall = number(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                Triple(
+                    if (sazumi_side) sazumi_tall else sazumi_wide, if (sazumi_side) sazumi_wide else sazumi_tall,
+                    number(MediaMetadataRetriever.METADATA_KEY_DURATION),
+                )
+            }
+        }.getOrNull() ?: return null
+        val (sazumi_width, sazumi_height, sazumi_length) = sazumi_shape
+        if (sazumi_width <= 0 || sazumi_height <= 0 || sazumi_length <= 0) return null
+        if (sazumi_length > 181_000) throw TooLong()
+        val sazumi_seconds = ((sazumi_length + 500) / 1000).coerceAtLeast(1)
+        val sazumi_short = if (sazumi_seconds <= 60) 720 else 480
+        val sazumi_rate = minOf(1_900_000L, 125_000_000L / sazumi_seconds - 160_000L).toInt()
+        val sazumi_target = File(sazumi_context.cacheDir, "${UUID.randomUUID()}.mp4")
+        try {
+            val sazumi_effects = if (minOf(sazumi_width, sazumi_height) > sazumi_short) listOf<Effect>(Presentation.createForShortSide(sazumi_short)) else emptyList()
+            if (!shrink(sazumi_context, sazumi_uri, sazumi_target, sazumi_rate, sazumi_effects)) return null
+            if (sazumi_target.length() !in 1..20_971_000) return null
+            return Picture(sazumi_target.readBytes(), sazumi_width, sazumi_height, sazumi_seconds)
+        } finally {
+            sazumi_target.delete()
+        }
+    }
+
+    private suspend fun shrink(
+        sazumi_context: Context,
+        sazumi_uri: Uri,
+        sazumi_target: File,
+        sazumi_rate: Int,
+        sazumi_effects: List<Effect>,
+    ): Boolean = withContext(Dispatchers.Main) {
+        suspendCancellableCoroutine { sazumi_wait ->
+            val sazumi_encoder = DefaultEncoderFactory.Builder(sazumi_context)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(sazumi_rate).build()).build()
+            val sazumi_transformer = Transformer.Builder(sazumi_context)
+                .setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setEncoderFactory(sazumi_encoder)
+                .setMuxerFactory(InAppMp4Muxer.Factory { it.clear() })
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        if (sazumi_wait.isActive) sazumi_wait.resume(true)
+                    }
+
+                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                        if (sazumi_wait.isActive) sazumi_wait.resume(false)
+                    }
+                })
+                .build()
+            val sazumi_item = EditedMediaItem.Builder(MediaItem.fromUri(sazumi_uri))
+                .setEffects(Effects(emptyList(), sazumi_effects)).build()
+            runCatching { sazumi_transformer.start(sazumi_item, sazumi_target.path) }
+                .onFailure { if (sazumi_wait.isActive) sazumi_wait.resume(false) }
+            sazumi_wait.invokeOnCancellation { Handler(Looper.getMainLooper()).post { sazumi_transformer.cancel() } }
+        }
     }
 }
 
@@ -133,7 +245,7 @@ class Recorder(private val sazumi_context: Context) {
     }
 }
 
-private class MemorySource(private val sazumi_bytes: ByteArray) : MediaDataSource() {
+class MemorySource(private val sazumi_bytes: ByteArray) : MediaDataSource() {
     override fun readAt(sazumi_position: Long, sazumi_buffer: ByteArray, sazumi_offset: Int, sazumi_size: Int): Int {
         if (sazumi_position >= sazumi_bytes.size) return -1
         val sazumi_count = minOf(sazumi_size, sazumi_bytes.size - sazumi_position.toInt())

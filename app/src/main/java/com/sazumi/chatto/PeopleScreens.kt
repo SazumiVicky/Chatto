@@ -240,7 +240,7 @@ private fun FacePage(
     sazumi_nav: Nav,
     sazumi_face: @Composable ColumnScope.() -> Unit,
     sazumi_content: @Composable ColumnScope.() -> Unit,
-) = Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
+) = Column(Modifier.fillMaxSize().background(sazumi_paper).verticalScroll(rememberScrollState())) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 28.dp, 28.dp)).background(sazumi_peach)
             .statusBarsPadding().padding(20.dp, 14.dp, 20.dp, 24.dp),

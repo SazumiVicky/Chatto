@@ -127,7 +127,7 @@ private fun EmailEntry(
     sazumi_busy: Boolean,
     sazumi_change: (String) -> Unit,
     sazumi_send: () -> Unit,
-) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.White)) {
+) = BoxWithConstraints(Modifier.fillMaxSize().background(sazumi_paper)) {
     val sazumi_full = maxHeight
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).heightIn(min = sazumi_full)) {
         CatPeek(Modifier.fillMaxWidth().height(minOf(446.dp, sazumi_full * .53f)))
@@ -304,7 +304,7 @@ private fun CodeEntry(sazumi_email: String, sazumi_back: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color.White).safeDrawingPadding().verticalScroll(rememberScrollState())
+        Modifier.fillMaxSize().background(sazumi_paper).safeDrawingPadding().verticalScroll(rememberScrollState())
             .padding(24.dp, 14.dp, 24.dp, 28.dp)
     ) {
         IconButton(Icons.sazumi_back, "Back", Modifier.offset(x = (-10).dp), sazumi_action = sazumi_back)

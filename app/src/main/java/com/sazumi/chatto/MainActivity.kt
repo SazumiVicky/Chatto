@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             CompositionLocalProvider(LocalEngine provides sazumi_engine) {
-                Box(Modifier.fillMaxSize().background(Color.White), Alignment.TopCenter) {
+                Box(Modifier.fillMaxSize().background(sazumi_paper), Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
                         val sazumi_stage by sazumi_engine.sazumi_stage.collectAsStateWithLifecycle()
                         when (sazumi_stage) {
@@ -146,7 +146,7 @@ private fun Home(sazumi_wanted: String, sazumi_handled: () -> Unit) {
         label = "screen",
     ) { sazumi_screen ->
         sazumi_holder.SaveableStateProvider(sazumi_screen) {
-            Box(Modifier.fillMaxSize().background(Color.White)) { Screen(sazumi_screen, sazumi_nav) }
+            Box(Modifier.fillMaxSize().background(sazumi_paper)) { Screen(sazumi_screen, sazumi_nav) }
         }
     }
 }

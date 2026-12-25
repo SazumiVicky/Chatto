@@ -79,11 +79,18 @@ data class Message(
     val sazumi_height: Int = 0,
     val sazumi_at: Long,
     val sazumi_status: Int = 0,
-)
+) {
+    val sazumi_once get() = sazumi_type.startsWith("once_")
+    val sazumi_video get() = sazumi_type.endsWith("video")
+
+    companion object {
+        const val sazumi_opened = 3
+    }
+}
 
 @Serializable
 @Entity(primaryKeys = ["sazumi_message", "sazumi_person"])
-data class Love(val sazumi_message: String, val sazumi_person: String)
+data class Love(val sazumi_message: String, val sazumi_person: String, val sazumi_emoji: String = "")
 
 @Serializable
 @Entity(primaryKeys = ["sazumi_message", "sazumi_person"])
@@ -265,6 +272,9 @@ interface ChattoDao {
     @Query("UPDATE Message SET sazumi_local=:sazumi_local WHERE sazumi_id=:sazumi_id")
     fun localMessage(sazumi_id: String, sazumi_local: Int)
 
+    @Query("UPDATE Message SET sazumi_local=3, sazumi_file='' WHERE sazumi_id=:sazumi_id")
+    fun finishOnce(sazumi_id: String)
+
     @Query("DELETE FROM Message WHERE sazumi_id=:sazumi_id")
     fun dropMessage(sazumi_id: String)
 
@@ -301,6 +311,9 @@ interface ChattoDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun addLove(sazumi_love: Love): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun putLove(sazumi_love: Love)
 
     @Query("DELETE FROM Love WHERE sazumi_message=:sazumi_message AND sazumi_person=:sazumi_person")
     fun dropLove(sazumi_message: String, sazumi_person: String)
@@ -482,7 +495,7 @@ interface ChattoDao {
         Upload::class, Trash::class, Story::class, StoryTarget::class, StoryView::class,
         SignalSession::class, SignalIdentity::class, SignalKey::class, SignalBase::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class ChattoDb : RoomDatabase() {

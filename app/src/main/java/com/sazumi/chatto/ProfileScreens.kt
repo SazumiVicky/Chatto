@@ -262,7 +262,7 @@ fun Page(
     sazumi_back: (() -> Unit)?,
     sazumi_text: String = "",
     sazumi_content: @Composable ColumnScope.() -> Unit,
-) = BoxWithConstraints(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding()) {
+) = BoxWithConstraints(Modifier.fillMaxSize().background(sazumi_paper).safeDrawingPadding()) {
     val sazumi_full = maxHeight
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = sazumi_full).padding(20.dp, 14.dp, 20.dp, 24.dp)) {
         if (sazumi_back != null) IconButton(Icons.sazumi_back, "Back", Modifier.offset(x = (-10).dp), sazumi_action = sazumi_back)

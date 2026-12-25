@@ -109,6 +109,9 @@ object Notifier {
 
     fun preview(sazumi_type: String, sazumi_text: String, sazumi_seconds: Int) = when (sazumi_type) {
         "photo" -> "Photo"
+        "video" -> "Video, ${clock(sazumi_seconds)}"
+        "once_photo" -> "View once photo"
+        "once_video" -> "View once video"
         "voice" -> "Voice message, ${clock(sazumi_seconds)}"
         "call" -> if (sazumi_seconds > 0) "Voice call, ${clock(sazumi_seconds)}" else sazumi_text
         else -> sazumi_text

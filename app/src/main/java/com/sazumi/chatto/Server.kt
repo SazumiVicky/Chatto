@@ -29,6 +29,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -87,6 +88,12 @@ data class PushRow(@SerialName("user_id") val sazumi_user: String, @SerialName("
 
 @Serializable
 data class BlockRow(@SerialName("owner") val sazumi_owner: String, @SerialName("target") val sazumi_target: String)
+
+@Serializable
+data class TargetRow(@SerialName("target") val sazumi_target: String)
+
+@Serializable
+data class FriendRow(@SerialName("friend") val sazumi_friend: String, @SerialName("close") val sazumi_close: Boolean)
 
 @Serializable
 data class RelayRow(
@@ -265,6 +272,20 @@ class Server(sazumi_dao: ChattoDao) {
                 eq("target", sazumi_person)
             }
         }
+    }
+
+    suspend fun blocked(): List<TargetRow> = sazumi_client.from("sazumi_blocks").select(Columns.list("target")).decodeList<TargetRow>()
+
+    suspend fun friends(): List<FriendRow> =
+        sazumi_client.from("sazumi_friends").select(Columns.list("friend", "close")).decodeList<FriendRow>()
+
+    suspend fun saveFriends(sazumi_rows: List<FriendRow>) {
+        sazumi_client.postgrest.rpc(
+            "sazumi_save_friends",
+            buildJsonObject {
+                put("sazumi_list", sazumi_json.encodeToJsonElement(ListSerializer(FriendRow.serializer()), sazumi_rows))
+            },
+        )
     }
 
     suspend fun leave() {
