@@ -83,7 +83,7 @@ data class Message(
     val sazumi_status: Int = 0,
     val sazumi_link: String = "",
 ) {
-    val sazumi_onceget() = sazumi_type.startsWith("once_")
+    val sazumi_once get() = sazumi_type.startsWith("once_")
     val sazumi_video get() = sazumi_type.endsWith("video")
 
     companion object {
