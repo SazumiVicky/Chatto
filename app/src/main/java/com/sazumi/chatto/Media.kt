@@ -3,7 +3,11 @@ package com.sazumi.chatto
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
 import android.media.AudioAttributes
 import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
@@ -66,6 +70,25 @@ object Media {
         )
         encode(Bitmap.createScaledBitmap(sazumi_square, 512, 512, true)).sazumi_bytes
     }.getOrNull()
+
+    fun thumb(sazumi_bytes: ByteArray): Picture? {
+        val sazumi_options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(sazumi_bytes, 0, sazumi_bytes.size, sazumi_options)
+        if (minOf(sazumi_options.outWidth, sazumi_options.outHeight) < 32) return null
+        sazumi_options.inJustDecodeBounds = false
+        sazumi_options.inSampleSize = 1
+        while (maxOf(sazumi_options.outWidth, sazumi_options.outHeight) / (sazumi_options.inSampleSize * 2) >= 800) sazumi_options.inSampleSize *= 2
+        val sazumi_raw = BitmapFactory.decodeByteArray(sazumi_bytes, 0, sazumi_bytes.size, sazumi_options) ?: return null
+        val sazumi_scale = minOf(1f, 800f / maxOf(sazumi_raw.width, sazumi_raw.height))
+        val sazumi_flat = Bitmap.createBitmap(
+            (sazumi_raw.width * sazumi_scale).toInt().coerceAtLeast(1), (sazumi_raw.height * sazumi_scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888,
+        )
+        Canvas(sazumi_flat).apply {
+            drawColor(Color.WHITE)
+            drawBitmap(sazumi_raw, null, Rect(0, 0, sazumi_flat.width, sazumi_flat.height), Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        return encode(sazumi_flat)
+    }
 
     private fun encode(sazumi_bitmap: Bitmap): Picture {
         val sazumi_out = ByteArrayOutputStream()

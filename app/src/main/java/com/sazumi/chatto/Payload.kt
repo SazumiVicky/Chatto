@@ -51,6 +51,7 @@ data class Payload(
     @SerialName("kind") val sazumi_kind: String = "",
     @SerialName("color") val sazumi_color: Int = 0,
     @SerialName("turn") val sazumi_turn: Int = 0,
+    @SerialName("link") val sazumi_link: Link? = null,
 )
 
 fun encode(sazumi_payload: Payload) = sazumi_json.encodeToString(Payload.serializer(), sazumi_payload)

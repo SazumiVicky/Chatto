@@ -27,6 +27,7 @@ There are limits you should know about.
 - The server can see who sends something to whom, and when.
 - Your profile, profile picture and friend list are not encrypted. The friend list is kept so your friends come back when you sign in again.
 - View once blocks screenshots and screen recordings while the photo or video is open. It cannot stop someone from pointing another camera at the screen or using a changed version of the app.
+- When you type a link, your phone opens that website to build the preview, so the site can see your IP address. The preview is then sent encrypted, and your friend's phone does not contact the site until they tap the link.
 - Deleting a message for everyone removes it from the other phone once that phone connects. Someone may have read or saved it before then, and versions older than 1.3.0 keep it.
 - Call audio is encrypted between the two phones. Calls connect directly when they can, so the other person's phone can learn your IP address. A relay, if one is set up, sees both addresses but cannot listen.
 - Messages use [libsignal](https://github.com/signalapp/libsignal), but Chatto itself has not been audited by anyone outside the project.

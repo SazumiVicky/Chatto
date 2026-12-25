@@ -153,7 +153,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
                         sazumi_row,
                         sazumi_me,
                         sazumi_id in sazumi_online,
-                        sazumi_typing.containsKey(sazumi_id),
+                        sazumi_typing[sazumi_id]?.sazumi_words,
                         sazumi_rings[sazumi_id],
                         Modifier.animateItem(fadeInSpec = null, placementSpec = calm(), fadeOutSpec = quick()).graphicsLayer {
                             alpha = if (sazumi_held?.sazumi_item?.sazumi_chat?.sazumi_id == sazumi_id) 0f else sazumi_enter.value
@@ -201,7 +201,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
                 { release() },
             ) {
                 ChatLine(
-                    sazumi_row, sazumi_me, sazumi_id in sazumi_online, false, sazumi_rings[sazumi_id],
+                    sazumi_row, sazumi_me, sazumi_id in sazumi_online, null, sazumi_rings[sazumi_id],
                     Modifier.drawBehind {
                         val sazumi_inset = 8.dp.toPx()
                         drawRoundRect(Color.White, Offset(sazumi_inset, 0f), Size(size.width - 2 * sazumi_inset, size.height), CornerRadius(18.dp.toPx()))
@@ -239,10 +239,10 @@ private fun Tab(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolea
         sazumi_modifier.tap(
             sazumi_role = if (sazumi_on == null) Role.Button else Role.Tab,
             sazumi_state = if (sazumi_on == true) "Selected" else null, sazumi_action = sazumi_action,
-        ).heightIn(min = 54.dp).padding(top = 8.dp, bottom = 4.dp),
-        Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally,
+        ).padding(top = 12.dp, bottom = 10.dp),
+        Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(60.dp, 30.dp).background(sazumi_fill, RoundedCornerShape(15.dp)), Alignment.Center) {
+        Box(Modifier.size(64.dp, 34.dp).background(sazumi_fill, RoundedCornerShape(17.dp)), Alignment.Center) {
             Glyph(sazumi_icon, 23.dp, sazumi_color = sazumi_ink)
         }
         Txt(sazumi_text, sazumi_size = 12, sazumi_weight = if (sazumi_on == true) 700 else 600, sazumi_color = sazumi_ink, sazumi_lines = 1)
@@ -339,7 +339,7 @@ private fun ChatLine(
     sazumi_row: ChatRow,
     sazumi_me: String,
     sazumi_online: Boolean,
-    sazumi_typing: Boolean,
+    sazumi_typing: String?,
     sazumi_ring: Boolean?,
     sazumi_modifier: Modifier,
     sazumi_hold: ((LayoutCoordinates) -> Unit)? = null,
@@ -351,7 +351,7 @@ private fun ChatLine(
     val sazumi_type = sazumi_row.sazumi_last_type
     val sazumi_own = sazumi_type != null && sazumi_type != "notice" && sazumi_type != "call" && sazumi_row.sazumi_last_sender == sazumi_me
     val sazumi_words = when {
-        sazumi_typing -> "typing…"
+        sazumi_typing != null -> sazumi_typing
         sazumi_type == null -> if (sazumi_request) "Wants to add you" else "Say hello"
         else -> {
             val sazumi_preview = Notifier.preview(sazumi_type, sazumi_row.sazumi_last_text.orEmpty(), sazumi_row.sazumi_last_seconds ?: 0)
@@ -387,11 +387,11 @@ private fun ChatLine(
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Named(sazumi_row.sazumi_title, sazumi_row.sazumi_person_official == true)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (sazumi_own && !sazumi_typing && sazumi_type != "gone") StatusMark(sazumi_row.sazumi_last_status ?: 0, false)
+                if (sazumi_own && sazumi_typing == null && sazumi_type != "gone") StatusMark(sazumi_row.sazumi_last_status ?: 0, false)
                 Txt(
                     sazumi_words,
-                    sazumi_weight = if (sazumi_typing) 600 else if (sazumi_unread > 0) 700 else 500,
-                    sazumi_color = if (sazumi_typing) sazumi_berry else if (sazumi_unread > 0) sazumi_plum else sazumi_quiet,
+                    sazumi_weight = if (sazumi_typing != null) 600 else if (sazumi_unread > 0) 700 else 500,
+                    sazumi_color = if (sazumi_typing != null) sazumi_berry else if (sazumi_unread > 0) sazumi_plum else sazumi_quiet,
                     sazumi_lines = 1,
                 )
             }

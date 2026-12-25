@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.Uri
+import android.util.LruCache
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -61,9 +63,22 @@ import kotlin.coroutines.resume
 enum class Stage { Loading, SignIn, Restore, Profile, Home, Elsewhere }
 
 @Serializable
-data class Typing(@SerialName("from") val sazumi_from: String, @SerialName("chat") val sazumi_chat: String)
+data class Typing(
+    @SerialName("from") val sazumi_from: String,
+    @SerialName("chat") val sazumi_chat: String,
+    @SerialName("kind") val sazumi_kind: String = "",
+)
 
-data class TypingNow(val sazumi_person: String, val sazumi_at: Long)
+data class TypingNow(val sazumi_person: String, val sazumi_at: Long, val sazumi_kind: String) {
+    val sazumi_words
+        get() = when (sazumi_kind) {
+            "pick" -> "choosing a photo…"
+            "voice" -> "recording a voice message…"
+            "photo" -> "sending a photo…"
+            "video" -> "sending a video…"
+            else -> "typing…"
+        }
+}
 
 const val sazumi_day = 86_400_000L
 
@@ -101,6 +116,7 @@ class Engine(private val sazumi_app: Application) {
     private var sazumi_friends_wait = 0L
     private val sazumi_pack_lock = Mutex()
     val sazumi_packing = MutableStateFlow<List<String>>(emptyList())
+    private val sazumi_previews = LruCache<String, Deferred<LinkCard?>>(20)
     val sazumi_calls = Calls(sazumi_app, this)
     val sazumi_updates = Updates(sazumi_app)
 
@@ -499,13 +515,15 @@ class Engine(private val sazumi_app: Application) {
         val sazumi_file = sazumi_payload.sazumi_file?.takeIf { it.belongsTo(sazumi_sender) }
         val sazumi_media = sazumi_payload.sazumi_type in sazumi_media_types
         if (sazumi_media && sazumi_file == null) return null
+        val sazumi_link = sazumi_payload.sazumi_link?.takeIf { sazumi_payload.sazumi_type == "text" }
+            ?.let { Links.accept(it, sazumi_payload.sazumi_text) }
         val sazumi_message = Message(
             sazumi_payload.sazumi_id,
             sazumi_chat_id,
             sazumi_sender,
             sazumi_payload.sazumi_type,
             sazumi_payload.sazumi_text.take(10_000),
-            if (sazumi_media) encodeInfo(sazumi_file) else "",
+            if (sazumi_media || sazumi_link != null) encodeInfo(sazumi_file) else "",
             0,
             sazumi_payload.sazumi_reply.take(36),
             sazumi_payload.sazumi_seconds.coerceIn(0, 36_000),
@@ -514,6 +532,7 @@ class Engine(private val sazumi_app: Application) {
             sazumi_payload.sazumi_height.coerceIn(0, 10_000),
             minOf(sazumi_payload.sazumi_at, now()),
             Status.sazumi_sent,
+            encodeLink(sazumi_link),
         )
         if (sazumi_dao.addMessage(sazumi_message) < 0) return null
         sazumi_typing.update { it - sazumi_chat_id }
@@ -933,7 +952,7 @@ class Engine(private val sazumi_app: Application) {
                     sazumi_payload.sazumi_id, sazumi_chat_id, sazumi_me, sazumi_payload.sazumi_type, sazumi_payload.sazumi_text,
                     encodeInfo(sazumi_payload.sazumi_file), 1, sazumi_payload.sazumi_reply, sazumi_payload.sazumi_seconds,
                     sazumi_payload.sazumi_wave.joinToString(","), sazumi_payload.sazumi_width, sazumi_payload.sazumi_height,
-                    sazumi_payload.sazumi_at,
+                    sazumi_payload.sazumi_at, sazumi_link = encodeLink(sazumi_payload.sazumi_link),
                 )
             )
             queueMessage(sazumi_chat, sazumi_payload)
@@ -952,14 +971,37 @@ class Engine(private val sazumi_app: Application) {
 
     private fun wire(sazumi_chat: String) = if (sazumi_dao.chat(sazumi_chat)?.sazumi_group == true) sazumi_chat else ""
 
-    fun sendText(sazumi_chat: String, sazumi_text: String, sazumi_reply: String = "") = act {
+    fun preview(sazumi_url: String): Deferred<LinkCard?> = synchronized(sazumi_previews) {
+        sazumi_previews[sazumi_url] ?: sazumi_scope.async {
+            Links.load(sazumi_url).also { if (it == null) synchronized(sazumi_previews) { sazumi_previews.remove(sazumi_url) } }
+        }.also { sazumi_previews.put(sazumi_url, it) }
+    }
+
+    private suspend fun cardFor(sazumi_chat: String, sazumi_url: String): LinkCard? {
+        if (sazumi_url.isEmpty()) return null
+        sazumi_packing.update { it + sazumi_chat }
+        try {
+            return withTimeoutOrNull(4000) { preview(sazumi_url).await() }
+        } finally {
+            sazumi_packing.update { it - sazumi_chat }
+        }
+    }
+
+    fun sendText(sazumi_chat: String, sazumi_text: String, sazumi_reply: String = "", sazumi_url: String = "") = act {
         val sazumi_at = now()
+        val sazumi_card = cardFor(sazumi_chat, sazumi_url)
+        val sazumi_picture = sazumi_card?.sazumi_picture
         sazumi_text.trim().chunked(10_000).forEachIndexed { sazumi_index, sazumi_part ->
+            val sazumi_first = sazumi_index == 0
             post(
                 sazumi_chat,
                 Payload(
                     newId(), "text", wire(sazumi_chat), sazumi_at + sazumi_index, sazumi_part,
-                    sazumi_reply = if (sazumi_index == 0) sazumi_reply else "",
+                    if (sazumi_first && sazumi_picture != null) seal(sazumi_picture.sazumi_bytes, "chat") else null,
+                    if (sazumi_first) sazumi_reply else "",
+                    sazumi_width = if (sazumi_first) sazumi_picture?.sazumi_width ?: 0 else 0,
+                    sazumi_height = if (sazumi_first) sazumi_picture?.sazumi_height ?: 0 else 0,
+                    sazumi_link = if (sazumi_first) sazumi_card?.sazumi_link else null,
                 ),
             )
         }
@@ -968,6 +1010,7 @@ class Engine(private val sazumi_app: Application) {
     fun sendMedia(sazumi_chat: String, sazumi_uri: Uri, sazumi_once: Boolean, sazumi_reply: String, sazumi_warn: (String) -> Unit) = act {
         val sazumi_moving = Media.isVideo(sazumi_app, sazumi_uri)
         sazumi_packing.update { it + sazumi_chat }
+        val sazumi_note = doing(sazumi_chat, if (sazumi_moving) "video" else "photo")
         try {
             val sazumi_picture = if (sazumi_moving) {
                 sazumi_pack_lock.withLock { Media.video(sazumi_app, sazumi_uri) }
@@ -985,6 +1028,7 @@ class Engine(private val sazumi_app: Application) {
         } catch (sazumi_error: TooLong) {
             sazumi_warn("Videos can be up to 3 minutes long. Trim it and try again.")
         } finally {
+            sazumi_note.cancel()
             sazumi_packing.update { it - sazumi_chat }
         }
     }
@@ -1289,10 +1333,21 @@ class Engine(private val sazumi_app: Application) {
             if (sazumi_now - (sazumi_typed[sazumi_chat_id] ?: 0) < 3000) return@act
             sazumi_typed[sazumi_chat_id] = sazumi_now
         }
-        val sazumi_chat = sazumi_dao.chat(sazumi_chat_id) ?: return@act
+        tell(sazumi_chat_id, "")
+    }
+
+    fun doing(sazumi_chat_id: String, sazumi_kind: String) = act {
+        repeat(40) {
+            attempt { tell(sazumi_chat_id, sazumi_kind) }
+            delay(3000)
+        }
+    }
+
+    private suspend fun tell(sazumi_chat_id: String, sazumi_kind: String) {
+        val sazumi_chat = sazumi_dao.chat(sazumi_chat_id) ?: return
         recipients(sazumi_chat).filter { sazumi_dao.person(it)?.sazumi_blocked == false }.take(10).forEach { sazumi_person ->
             sazumi_server.sazumi_client.channel("inbox:$sazumi_person") { isPrivate = true }
-                .httpSend("typing", Typing(sazumi_me, wire(sazumi_chat_id)))
+                .httpSend("typing", Typing(sazumi_me, wire(sazumi_chat_id), sazumi_kind))
         }
     }
 
@@ -1301,7 +1356,7 @@ class Engine(private val sazumi_app: Application) {
         val sazumi_id = sazumi_note.sazumi_chat.ifEmpty { sazumi_note.sazumi_from }
         val sazumi_chat = sazumi_dao.chat(sazumi_id)?.takeIf { it.sazumi_state == Chat.sazumi_active } ?: return
         if (sazumi_chat.sazumi_group && sazumi_note.sazumi_from !in sazumi_chat.sazumi_people) return
-        val sazumi_mark = TypingNow(sazumi_note.sazumi_from, now())
+        val sazumi_mark = TypingNow(sazumi_note.sazumi_from, now(), sazumi_note.sazumi_kind)
         sazumi_typing.update { it + (sazumi_id to sazumi_mark) }
         act {
             delay(5000)
@@ -1445,6 +1500,7 @@ class Engine(private val sazumi_app: Application) {
                 sazumi_seconds = sazumi_message.sazumi_seconds,
                 sazumi_wave = sazumi_message.sazumi_wave.split(',').mapNotNull { it.toIntOrNull() },
                 sazumi_width = sazumi_message.sazumi_width, sazumi_height = sazumi_message.sazumi_height,
+                sazumi_link = decodeLink(sazumi_message.sazumi_link),
             ),
         )
     }

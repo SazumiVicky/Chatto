@@ -81,8 +81,9 @@ data class Message(
     val sazumi_height: Int = 0,
     val sazumi_at: Long,
     val sazumi_status: Int = 0,
+    val sazumi_link: String = "",
 ) {
-    val sazumi_once get() = sazumi_type.startsWith("once_")
+    val sazumi_onceget() = sazumi_type.startsWith("once_")
     val sazumi_video get() = sazumi_type.endsWith("video")
 
     companion object {
@@ -285,7 +286,7 @@ interface ChattoDao {
     @Query(
         """
         UPDATE Message SET sazumi_type='gone', sazumi_text='', sazumi_file='', sazumi_local=0, sazumi_reply='',
-            sazumi_seconds=0, sazumi_wave='', sazumi_width=0, sazumi_height=0 WHERE sazumi_id=:sazumi_id
+            sazumi_seconds=0, sazumi_wave='', sazumi_width=0, sazumi_height=0, sazumi_link='' WHERE sazumi_id=:sazumi_id
         """
     )
     fun eraseMessage(sazumi_id: String)
@@ -510,7 +511,7 @@ interface ChattoDao {
         Upload::class, Trash::class, Story::class, StoryTarget::class, StoryView::class,
         SignalSession::class, SignalIdentity::class, SignalKey::class, SignalBase::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class ChattoDb : RoomDatabase() {

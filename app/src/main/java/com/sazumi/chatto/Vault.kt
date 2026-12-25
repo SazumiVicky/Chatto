@@ -25,7 +25,7 @@ object Vault {
         val sazumi_password = "x'" + sazumi_secret.joinToString("") { "%02x".format(it) } + "'"
         return Room.databaseBuilder(sazumi_context, ChattoDb::class.java, sazumi_database)
             .openHelperFactory(SupportOpenHelperFactory(sazumi_password.toByteArray()))
-            .addMigrations(sazumi_emoji, sazumi_pin, sazumi_badge)
+            .addMigrations(sazumi_emoji, sazumi_pin, sazumi_badge, sazumi_preview)
             .build()
     }
 
@@ -39,6 +39,10 @@ object Vault {
 
     private val sazumi_badge = object : Migration(3, 4) {
         override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE Person ADD COLUMN sazumi_official INTEGER NOT NULL DEFAULT 0")
+    }
+
+    private val sazumi_preview = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE Message ADD COLUMN sazumi_link TEXT NOT NULL DEFAULT ''")
     }
 
     private fun databaseKey(sazumi_context: Context): ByteArray {
