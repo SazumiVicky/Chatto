@@ -142,14 +142,16 @@ private fun CallScreen(sazumi_call: CallNow, sazumi_person: Person, sazumi_shrin
     BoxWithConstraints(
         Modifier.fillMaxSize().background(sazumi_top).clickable(remember { MutableInteractionSource() }, null, onClick = {}).safeDrawingPadding(),
     ) {
-        if (maxWidth > maxHeight) {
+        val sazumi_wide = maxWidth > maxHeight
+        val sazumi_face = minOf(196.dp, maxHeight * if (sazumi_wide) .42f else .32f)
+        if (sazumi_wide) {
             Row(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Caller(sazumi_call, sazumi_person, minOf(196.dp, maxHeight * .42f), Modifier.weight(1f))
+                Caller(sazumi_call, sazumi_person, sazumi_face, Modifier.weight(1f))
                 Tools(sazumi_call, sazumi_calls, sazumi_accept, Modifier.weight(1f))
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Caller(sazumi_call, sazumi_person, minOf(196.dp, maxHeight * .32f), Modifier.weight(1f).padding(20.dp, 48.dp, 20.dp, 0.dp))
+                Caller(sazumi_call, sazumi_person, sazumi_face, Modifier.weight(1f).padding(20.dp, 48.dp, 20.dp, 0.dp))
                 Tools(sazumi_call, sazumi_calls, sazumi_accept, Modifier.padding(bottom = 40.dp))
             }
         }
