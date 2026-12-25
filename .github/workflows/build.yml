@@ -41,15 +41,17 @@ jobs:
             printf '%s' "$SAZUMI_GOOGLE_SERVICES" > app/google-services.json
           fi
 
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
       - name: Check Supabase secrets
         run: |
           if [ -z "$SAZUMI_SUPABASE_URL" ] || [ -z "$SAZUMI_SUPABASE_KEY" ]; then
             echo "::error::Add the repository secrets SAZUMI_SUPABASE_URL and SAZUMI_SUPABASE_KEY, then run this workflow again."
             exit 1
           fi
-
-      - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build APK
         env:
@@ -64,8 +66,17 @@ jobs:
           fi
           export SAZUMI_KEYSTORE_FILE="$RUNNER_TEMP/chatto.jks"
           printf '%s' "$SAZUMI_KEYSTORE_BASE64" | base64 -di > "$SAZUMI_KEYSTORE_FILE"
-          gradle :app:assembleRelease --no-daemon --stacktrace
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"
           cp app/build/outputs/apk/release/app-release.apk Chatto.apk
+
+      - name: Show build errors
+        if: failure()
+        run: |
+          touch "$RUNNER_TEMP/gradle.log"
+          { grep -E '^e: |^ERROR|FAILED|went wrong|^> |^  +> |Missing class|(Error|Exception|Failure)(:| at )' "$RUNNER_TEMP/gradle.log" || true; } \
+            | grep -v '^> Task .*[^D]$' | sed "s#file://$GITHUB_WORKSPACE/app/src/##g; s/%/%25/g" | cut -c1-400 | head -n 100 \
+            | awk '{ text = text $0 "%0A" } NR % 10 == 0 { print "::error::" text; text = "" } END { if (text) print "::error::" text }'
 
       - name: Remove signing key
         if: always()
