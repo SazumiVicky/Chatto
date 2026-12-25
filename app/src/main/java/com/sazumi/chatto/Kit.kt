@@ -517,7 +517,7 @@ fun Field(
 @Composable
 fun Header(sazumi_title: String, sazumi_back: (() -> Unit)?, sazumi_end: @Composable () -> Unit = {}) = Row(
     Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().heightIn(min = 56.dp)
-        .padding(start = if (sazumi_back == null) 20.dp else 4.dp, top = 4.dp, end = 12.dp, bottom = 8.dp),
+        .padding(start = if (sazumi_back == null) 20.dp else 4.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
     Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
 ) {
     if (sazumi_back != null) IconButton(Icons.sazumi_back, "Back", sazumi_action = sazumi_back)

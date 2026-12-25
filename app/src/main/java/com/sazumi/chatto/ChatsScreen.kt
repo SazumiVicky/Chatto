@@ -250,10 +250,12 @@ private fun Tab(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolea
 }
 
 @Composable
-private fun Filters(sazumi_picked: Int, sazumi_pick: (Int) -> Unit) = Row(
-    Modifier.center().padding(20.dp, 10.dp, 20.dp, 2.dp), Arrangement.spacedBy(8.dp),
+private fun Filters(sazumi_picked: Int, sazumi_pick: (Int) -> Unit) = LazyRow(
+    Modifier.center(),
+    contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 2.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) {
-    sazumi_filters.forEachIndexed { sazumi_index, sazumi_name ->
+    itemsIndexed(sazumi_filters) { sazumi_index, sazumi_name ->
         val sazumi_on = sazumi_index == sazumi_picked
         val sazumi_fill by animateColorAsState(if (sazumi_on) sazumi_mine else sazumi_field, quick(), label = "chip")
         Box(
@@ -278,8 +280,8 @@ private fun StoryRow(sazumi_nav: Nav, sazumi_profile: ProfileRow?, sazumi_storie
     val sazumi_views by remember { sazumi_dao.watchViewTotal(sazumi_after) }.collectAsStateWithLifecycle(0)
     LazyRow(
         Modifier.center().padding(top = 16.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item("add") {
             StoryDot("Add", "Add story", { sazumi_nav.go("addstory") }) {
@@ -327,7 +329,7 @@ private fun StoryDot(
     sazumi_modifier: Modifier = Modifier,
     sazumi_content: @Composable () -> Unit,
 ) = Column(
-    sazumi_modifier.width(58.dp).tap(sazumi_label, sazumi_action = sazumi_action),
+    sazumi_modifier.width(66.dp).tap(sazumi_label, sazumi_action = sazumi_action),
     Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
 ) {
     sazumi_content()
@@ -384,29 +386,30 @@ private fun ChatLine(
             }
             if (sazumi_online) OnlineDot(Modifier.align(Alignment.BottomEnd).semantics { contentDescription = "Online" })
         }
-        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Named(sazumi_row.sazumi_title, sazumi_row.sazumi_person_official == true)
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    Named(sazumi_row.sazumi_title, sazumi_row.sazumi_person_official == true)
+                }
+                Txt(
+                    shortOf(maxOf(sazumi_row.sazumi_last_at ?: 0, sazumi_chat.sazumi_at.takeIf { sazumi_row.sazumi_last_at == null } ?: 0)),
+                    sazumi_size = 13, sazumi_weight = if (sazumi_unread > 0) 700 else 500,
+                    sazumi_color = if (sazumi_unread > 0) sazumi_wine else sazumi_quiet, sazumi_lines = 1,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 if (sazumi_own && sazumi_typing == null && sazumi_type != "gone") StatusMark(sazumi_row.sazumi_last_status ?: 0, false)
                 Txt(
-                    sazumi_words,
+                    sazumi_words, Modifier.weight(1f),
                     sazumi_weight = if (sazumi_typing != null) 600 else if (sazumi_unread > 0) 700 else 500,
                     sazumi_color = if (sazumi_typing != null) sazumi_berry else if (sazumi_unread > 0) sazumi_plum else sazumi_quiet,
                     sazumi_lines = 1,
                 )
-            }
-        }
-        Column(Modifier.heightIn(min = 42.dp), Arrangement.spacedBy(5.dp), Alignment.End) {
-            Txt(
-                shortOf(maxOf(sazumi_row.sazumi_last_at ?: 0, sazumi_chat.sazumi_at.takeIf { sazumi_row.sazumi_last_at == null } ?: 0)),
-                sazumi_size = 13, sazumi_color = sazumi_quiet, sazumi_lines = 1,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sazumi_chat.sazumi_pinned) Glyph(Icons.sazumi_pin, 17.dp, Modifier.semantics { contentDescription = "Pinned" }, sazumi_quiet)
                 if (sazumi_unread > 0) {
                     Box(
                         Modifier.zoom(rememberPop(sazumi_unread, true)).heightIn(min = 20.dp).widthIn(min = 20.dp)
-                            .background(sazumi_berry, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
+                            .background(sazumi_berry, RoundedCornerShape(50)).padding(6.dp, 1.dp),
                         Alignment.Center,
                     ) { Txt(if (sazumi_unread > 99) "99+" else "$sazumi_unread", sazumi_size = 12, sazumi_weight = 700, sazumi_color = Color.White, sazumi_lines = 1) }
                 }

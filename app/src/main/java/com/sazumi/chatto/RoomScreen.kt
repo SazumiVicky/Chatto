@@ -215,7 +215,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     Box(Modifier.fillMaxSize().background(sazumi_pale).onGloballyPositioned { sazumi_frame[0] = it }) {
         Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
             Row(
-                Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(4.dp, 4.dp, 6.dp, 10.dp),
+                Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(4.dp, 7.dp, 6.dp, 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(Icons.sazumi_back, "Back to chats") { sazumi_nav.back() }
@@ -234,7 +234,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                             sazumi_size, 14, sazumi_color = Color.White, sazumi_hidden = sazumi_chat?.sazumi_state == Chat.sazumi_request,
                         )
                     }
-                    Column(Modifier.weight(1f)) {
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                         Named(
                             sazumi_title, sazumi_chat?.sazumi_group == false && sazumi_person?.sazumi_official == true, 17, sazumi_line_height = 1.25f,
                         ) { sazumi_ask = "official" }
@@ -247,7 +247,10 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                             sazumi_person?.sazumi_verified == true -> "Verified"
                             else -> sazumi_person?.sazumi_username?.takeIf { it.isNotEmpty() }?.let { "@$it" }.orEmpty()
                         }
-                        if (sazumi_note.isNotEmpty()) Txt(sazumi_note, sazumi_size = 13, sazumi_weight = 600, sazumi_line_height = 1.3f, sazumi_lines = 1)
+                        if (sazumi_note.isNotEmpty()) Txt(
+                            sazumi_note, sazumi_size = 13, sazumi_weight = 600, sazumi_color = sazumi_soft,
+                            sazumi_line_height = 1.3f, sazumi_lines = 1,
+                        )
                     }
                 }
                 if (sazumi_can_call) IconButton(Icons.sazumi_phone, "Call $sazumi_title") { sazumi_ask = "call" }
