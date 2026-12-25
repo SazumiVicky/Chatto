@@ -78,6 +78,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -212,14 +213,14 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     AskNotifications(sazumi_list.any { it.sazumi_sender == sazumi_me && it.sazumi_type != "notice" })
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { sazumi_frame[0] = it }) {
-        Image(
-            painter = androidx.compose.ui.res.painterResource(R.drawable.chat_background),
-            contentDescription = null,
-            modifier = Modifier.matchParentSize(),
-            alignment = Alignment.TopCenter,
-            contentScale = ContentScale.Crop,
-        )
-        Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
+        Column(
+            Modifier.fillMaxSize().frost(sazumi_shift).paint(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.chat_background),
+                sizeToIntrinsics = false,
+                alignment = Alignment.TopCenter,
+                contentScale = ContentScale.Crop,
+            ),
+        ) {
             Row(
                 Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(4.dp, 7.dp, 6.dp, 7.dp),
                 verticalAlignment = Alignment.CenterVertically,

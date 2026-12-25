@@ -41,6 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
@@ -60,10 +64,34 @@ class Choice(val sazumi_icon: ImageVector, val sazumi_text: String, val sazumi_d
 
 private val sazumi_shade = if (Build.VERSION.SDK_INT >= 31) Color(0x1A3A2620) else Color(0x803A2620)
 
-fun Modifier.frost(sazumi_shift: Animatable<Float, AnimationVector1D>) = graphicsLayer {
-    val sazumi_blur = 22.dp.toPx() * sazumi_shift.value
-    clip = sazumi_blur > 1f
-    renderEffect = if (sazumi_blur > 1f) BlurEffect(sazumi_blur, sazumi_blur, TileMode.Clamp) else null
+@Composable
+fun Modifier.frost(sazumi_shift: Animatable<Float, AnimationVector1D>): Modifier {
+    if (Build.VERSION.SDK_INT >= 31) return graphicsLayer {
+        val sazumi_blur = 22.dp.toPx() * sazumi_shift.value
+        clip = true
+        renderEffect = if (sazumi_blur > 1f) BlurEffect(sazumi_blur, sazumi_blur, TileMode.Clamp) else null
+    }
+    val sazumi_layer = rememberGraphicsLayer()
+    return clipToBounds().drawWithContent {
+        val sazumi_alpha = sazumi_shift.value.coerceIn(0f, 1f)
+        if (sazumi_alpha < 1f) drawContent()
+        if (sazumi_alpha == 0f || size.isEmpty()) return@drawWithContent
+        val sazumi_step = 6.dp.toPx()
+        val sazumi_small = androidx.compose.ui.unit.IntSize(
+            (size.width / sazumi_step).roundToInt().coerceAtLeast(1),
+            (size.height / sazumi_step).roundToInt().coerceAtLeast(1),
+        )
+        val sazumi_x = size.width / sazumi_small.width
+        val sazumi_y = size.height / sazumi_small.height
+        sazumi_layer.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
+        sazumi_layer.alpha = sazumi_alpha
+        sazumi_layer.record(size = sazumi_small) {
+            scale(1f / sazumi_x, 1f / sazumi_y, androidx.compose.ui.geometry.Offset.Zero) {
+                this@drawWithContent.drawContent()
+            }
+        }
+        scale(sazumi_x, sazumi_y, androidx.compose.ui.geometry.Offset.Zero) { drawLayer(sazumi_layer) }
+    }
 }
 
 val LocalVeil = staticCompositionLocalOf<Animatable<Float, AnimationVector1D>> { Animatable(0f) }

@@ -255,7 +255,7 @@ object Icons {
     val sazumi_search = icon(circle(11f, 11f, 6.5f), "M16 16l4.500 4.500")
     val sazumi_plus = icon("M12 5v14M5 12h14")
     val sazumi_add_person = icon(circle(9f, 8f, 3.5f), "M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 10h6M19 7v6")
-    val sazumi_cancel_request = icon(circle(9f, 8f, 3.5f), "M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 13l6-6")
+    val sazumi_cancel_request = icon(circle(10f, 8f, 3.5f), "M3 20c0-3.5 3-6 7-6s7 2.5 7 6M3 3L21 21")
     val sazumi_chat_lock = icon("M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3", sazumi_stroke = 1.9f)
     val sazumi_remove_person = icon(circle(9f, 8f, 3.5f), "M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 10h6")
     val sazumi_chats = icon("M7.500 4H16.500A4.500 4.500 0 0 1 21 8.500V12.500A4.500 4.500 0 0 1 16.500 17H12L7.500 20.500V17A4.500 4.500 0 0 1 3 12.500V8.500A4.500 4.500 0 0 1 7.500 4Z")

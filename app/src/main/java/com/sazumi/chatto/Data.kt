@@ -454,13 +454,6 @@ interface ChattoDao {
     )
     fun watchMyStories(sazumi_me: String, sazumi_after: Long): Flow<List<StorySummary>>
 
-    @Query(
-        """
-        SELECT p.* FROM StoryTarget t JOIN Person p ON p.sazumi_id=t.sazumi_person
-        WHERE t.sazumi_story=:sazumi_id ORDER BY p.sazumi_name COLLATE NOCASE
-        """
-    )
-    fun watchStoryRecipients(sazumi_id: String): Flow<List<Person>>
 
     @Query("SELECT * FROM Story WHERE sazumi_at<=:sazumi_before")
     fun oldStories(sazumi_before: Long): List<Story>
