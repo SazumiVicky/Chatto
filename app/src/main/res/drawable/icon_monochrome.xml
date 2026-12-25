@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.16"
+        android:scaleY="0.16"
+        android:translateX="16.85"
+        android:translateY="12.69">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M262 76H380A56 56 0 0 1 436 132V152A56 56 0 0 1 380 208H292L232 246L240 200A56 56 0 0 1 206 152V132A56 56 0 0 1 262 76ZM255 142A16 16 0 1 0 287 142A16 16 0 1 0 255 142ZM305 142A16 16 0 1 0 337 142A16 16 0 1 0 305 142ZM355 142A16 16 0 1 0 387 142A16 16 0 1 0 355 142Z" />
+        <group
+            android:pivotX="256"
+            android:pivotY="257"
+            android:rotation="22"
+            android:scaleX="1.14"
+            android:scaleY="1.14"
+            android:translateX="-80"
+            android:translateY="129">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M112 262C90 290 50 310 0 330L70 600L470 440C430 420 390 390 372 350Z" />
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M126 122L206 170Q256 158 306 170L386 122L398 262C398 346 336 392 256 392C176 392 114 346 114 262ZM154 252A40 40 0 1 0 234 252A40 40 0 1 0 154 252ZM278 252A40 40 0 1 0 358 252A40 40 0 1 0 278 252Z"
+                android:strokeWidth="28"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineJoin="round" />
+        </group>
+    </group>
+</vector>

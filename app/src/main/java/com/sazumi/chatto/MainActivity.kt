@@ -1,0 +1,191 @@
+package com.sazumi.chatto
+
+import android.content.Intent
+import android.graphics.Color as SystemColor
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+
+class Nav(private val sazumi_stack: SnapshotStateList<String>) {
+    val sazumi_top get() = sazumi_stack.last()
+    val sazumi_deep get() = sazumi_stack.size > 1
+
+    fun go(sazumi_screen: String) {
+        val sazumi_index = sazumi_stack.indexOf(sazumi_screen)
+        if (sazumi_index < 0) sazumi_stack.add(sazumi_screen)
+        else while (sazumi_stack.size > sazumi_index + 1) sazumi_stack.removeAt(sazumi_stack.lastIndex)
+    }
+
+    fun swap(sazumi_screen: String) {
+        home()
+        go(sazumi_screen)
+    }
+
+    fun back() {
+        if (sazumi_stack.size > 1) sazumi_stack.removeAt(sazumi_stack.lastIndex)
+    }
+
+    fun home() {
+        while (sazumi_stack.size > 1) sazumi_stack.removeAt(sazumi_stack.lastIndex)
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private var sazumi_wanted by mutableStateOf("")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            SystemBarStyle.light(SystemColor.TRANSPARENT, SystemColor.TRANSPARENT),
+            SystemBarStyle.light(SystemColor.TRANSPARENT, SystemColor.TRANSPARENT),
+        )
+        if (savedInstanceState == null) sazumi_wanted = intent.getStringExtra(Notifier.sazumi_chat_key).orEmpty()
+        val sazumi_engine = (application as App).sazumi_engine
+        setContent {
+            CompositionLocalProvider(LocalEngine provides sazumi_engine) {
+                Box(Modifier.fillMaxSize().background(Color.White), Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                        val sazumi_stage by sazumi_engine.sazumi_stage.collectAsStateWithLifecycle()
+                        when (sazumi_stage) {
+                            Stage.Loading -> Unit
+                            Stage.SignIn -> SignInFlow()
+                            Stage.Restore -> RestoreScreen()
+                            Stage.Profile -> EditScreen(null) {}
+                            Stage.Elsewhere -> ElsewhereScreen()
+                            Stage.Home -> Home(sazumi_wanted) { sazumi_wanted = "" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        sazumi_wanted = intent.getStringExtra(Notifier.sazumi_chat_key).orEmpty()
+    }
+}
+
+@Composable
+private fun Home(sazumi_wanted: String, sazumi_handled: () -> Unit) {
+    val sazumi_stack = rememberSaveable(
+        saver = listSaver<SnapshotStateList<String>, String>({ it.toList() }, { it.toMutableStateList() }),
+    ) {
+        listOf("chats").toMutableStateList()
+    }
+    val sazumi_nav = remember(sazumi_stack) { Nav(sazumi_stack) }
+    val sazumi_holder = rememberSaveableStateHolder()
+    LaunchedEffect(sazumi_wanted) {
+        if (sazumi_wanted.isNotEmpty()) {
+            sazumi_nav.swap("room:$sazumi_wanted")
+            sazumi_handled()
+        }
+    }
+    BackHandler(sazumi_nav.sazumi_deep) { sazumi_nav.back() }
+    AnimatedContent(
+        sazumi_nav.sazumi_top,
+        Modifier.fillMaxSize(),
+        transitionSpec = {
+            (fadeIn(tween(220, easing = sazumi_smooth)) + slideInHorizontally(tween(320, easing = sazumi_smooth)) { it / 12 })
+                .togetherWith(fadeOut(tween(120)))
+        },
+        label = "screen",
+    ) { sazumi_screen ->
+        sazumi_holder.SaveableStateProvider(sazumi_screen) {
+            Box(Modifier.fillMaxSize().background(Color.White)) { Screen(sazumi_screen, sazumi_nav) }
+        }
+    }
+}
+
+@Composable
+private fun Screen(sazumi_screen: String, sazumi_nav: Nav) {
+    val sazumi_id = sazumi_screen.substringAfter(':', "")
+    when (sazumi_screen.substringBefore(':')) {
+        "chats" -> ChatsScreen(sazumi_nav)
+        "room" -> RoomScreen(sazumi_id, sazumi_nav)
+        "profile" -> ProfileScreen(sazumi_nav)
+        "edit" -> EditScreen(sazumi_nav) { sazumi_nav.back() }
+        "new" -> NewChatScreen(sazumi_nav)
+        "group" -> GroupScreen(sazumi_id, sazumi_nav)
+        "groupedit" -> GroupEditScreen(sazumi_id, sazumi_nav)
+        "person" -> PersonScreen(sazumi_id, sazumi_nav)
+        "code" -> CodeScreen(sazumi_id, sazumi_nav)
+        "story" -> StoryScreen(sazumi_id, sazumi_nav)
+        "mystory" -> MyStoryScreen(sazumi_nav)
+        "addstory" -> AddStoryScreen(sazumi_nav)
+        "close" -> CloseFriendsScreen(sazumi_nav)
+        "backup" -> BackupScreen(sazumi_nav)
+        "blocked" -> BlockedScreen(sazumi_nav)
+    }
+}
+
+@Composable
+private fun ElsewhereScreen() {
+    val sazumi_engine = LocalEngine.current
+    val sazumi_scope = rememberCoroutineScope()
+    var sazumi_busy by remember { mutableStateOf(false) }
+    var sazumi_problem by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
+        Spacer(Modifier.weight(1f))
+        Avatar("", "", "cat:sunrise", 96.dp, 30)
+        Txt("Chatto is now on another phone", Modifier.padding(top = 20.dp), 32, 800, sazumi_line_height = 1.1f, sazumi_spacing = -.04f)
+        Txt(
+            "Your account works on one phone at a time. Nothing is sent from this phone until you move it back here.",
+            Modifier.padding(top = 10.dp),
+            sazumi_color = sazumi_soft,
+        )
+        if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(top = 12.dp), sazumi_weight = 700, sazumi_color = sazumi_wine)
+        Spacer(Modifier.weight(1f))
+        MainButton("Use Chatto here", sazumi_ready = !sazumi_busy) {
+            sazumi_busy = true
+            sazumi_scope.launch {
+                runCatching { sazumi_engine.enter() }.onFailure { sazumi_problem = explain(it) }
+                sazumi_busy = false
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        SoftButton("Log out") {
+            if (!sazumi_busy) {
+                sazumi_busy = true
+                sazumi_scope.launch { sazumi_engine.logOut() }
+            }
+        }
+    }
+}

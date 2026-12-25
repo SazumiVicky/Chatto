@@ -1,0 +1,13 @@
+google-services.json
+local.properties
+*.jks
+*.keystore
+*.p12
+.env
+.gradle/
+.kotlin/
+.idea/
+build/
+*.apk
+*.aab
+app/src/main/res/font/

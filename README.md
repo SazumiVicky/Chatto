@@ -1,0 +1,57 @@
+# Chatto
+
+Chatto is a simple chat app for Android with end-to-end encryption. Sign in with your email and a 6-digit code, find friends by username, and share messages, photos, voice messages and stories that disappear after 24 hours.
+
+[![Download Chatto.apk](https://img.shields.io/badge/Download-Chatto.apk-C2345F?style=for-the-badge)](https://github.com/SazumiVicky/Chatto/releases/latest/download/Chatto.apk)
+
+## Install
+
+1. Open the download link on a phone with Android 8.0 or newer.
+2. Open `Chatto.apk` and allow installs from your browser when Android asks.
+3. Sign in with your email.
+
+New versions install over the old one and keep your chats.
+
+## What is stored where
+
+| Place | What it holds |
+|---|---|
+| Your phone | Chats, friends, groups, photos, voice messages, private keys and your login, in an encrypted database |
+| The server | Your email, profile name, username, about text and profile picture, your public keys, who you blocked and your notification token |
+| The server, for a while | Locked messages until your friend's phone receives them, for at most 30 days. Locked chat files are also removed after 30 days and story files after 24 hours |
+
+Messages, photos, voice messages, stories and group details are locked on your phone before they are sent. The server cannot read them.
+
+There are limits you should know about.
+
+- The server can see who sends something to whom, and when.
+- Your profile and profile picture are not encrypted.
+- Messages use [libsignal](https://github.com/signalapp/libsignal), but Chatto itself has not been audited by anyone outside the project.
+- One account works on one phone at a time. If you lose the phone and have no backup file, your chats are gone.
+
+## Run your own
+
+You need a free [Supabase](https://supabase.com) project and a fork of this repository.
+
+1. Run `supabase/setup.sql` once in the SQL Editor.
+2. Set up custom SMTP, then paste `email/otp.html` into the Confirm signup and Magic link email templates. Use a 6-digit code that lasts 600 seconds.
+3. In the Realtime settings, turn off public access.
+4. Deploy the `sweep` Edge Function and call it every 30 minutes with an `x-sazumi-key` header. Its value must match the `SAZUMI_HOOK_KEY` function secret.
+5. For instant notifications, create a Firebase project for `com.sazumi.chatto`, save its service account key as the `SAZUMI_FIREBASE` function secret, deploy the `push` function, and add a database webhook that calls it with the same header for every insert into `sazumi_envelopes`. Without this step, messages can arrive late while the app is closed.
+6. Add these GitHub Actions secrets.
+
+| Secret | Value |
+|---|---|
+| `SAZUMI_SUPABASE_URL` | Your project URL |
+| `SAZUMI_SUPABASE_KEY` | Your publishable key, never the secret key |
+| `SAZUMI_GOOGLE_SERVICES` | The content of `google-services.json`, only if you use Firebase |
+| `SAZUMI_KEYSTORE_PASSWORD` | A long random password |
+| `SAZUMI_KEY_PASSWORD` | The same password |
+| `SAZUMI_KEY_ALIAS` | `chatto` |
+| `SAZUMI_KEYSTORE_BASE64` | The result of the `keystore` workflow, which only runs while the repository is private |
+
+Every push to `main` runs the tests, builds the app and publishes a release.
+
+## License
+
+Chatto is free software under the [GNU AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html).
