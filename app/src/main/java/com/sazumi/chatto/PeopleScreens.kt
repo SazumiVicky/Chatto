@@ -455,7 +455,7 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
                     Column(Modifier.weight(1f)) {
                         Txt("You and $sazumi_friend", sazumi_size = 16, sazumi_weight = 700, sazumi_lines = 1)
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val sazumi_ink = if (sazumi_verified) sazumi_ok else sazumi_quiet
+                            val sazumi_ink = if (sazumi_verified) sazumi_sure else sazumi_quiet
                             Glyph(if (sazumi_verified) Icons.sazumi_verified else Icons.sazumi_lock, 16.dp,sazumi_color = sazumi_ink)
                             Txt(if (sazumi_verified) "Verified" else "Not verified yet", sazumi_size = 14, sazumi_color = sazumi_ink)
                         }

@@ -3,7 +3,6 @@ package com.sazumi.chatto
 import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -234,7 +233,8 @@ fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Column(Modifier.fillMaxWidt
 
 @Composable
 private fun Tab(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolean?, sazumi_modifier: Modifier, sazumi_action: () -> Unit) {
-    val sazumi_ink by animateColorAsState(if (sazumi_on == true) sazumi_berry else sazumi_quiet, quick(), label = "tab")
+    val sazumi_ink by animateColorAsState(if (sazumi_on == true) sazumi_plum else sazumi_quiet, quick(), label = "tab")
+    val sazumi_fill by animateColorAsState(if (sazumi_on == true) sazumi_mine else Color.White, quick(), label = "pill")
     Column(
         sazumi_modifier.tap(
             sazumi_role = if (sazumi_on == null) Role.Button else Role.Tab,
@@ -242,31 +242,28 @@ private fun Tab(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolea
         ).heightIn(min = 54.dp).padding(top = 8.dp, bottom = 4.dp),
         Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally,
     ) {
-        Glyph(sazumi_icon, 23.dp, sazumi_color = sazumi_ink)
+        Box(Modifier.size(60.dp, 30.dp).background(sazumi_fill, RoundedCornerShape(15.dp)), Alignment.Center) {
+            Glyph(sazumi_icon, 23.dp, sazumi_color = sazumi_ink)
+        }
         Txt(sazumi_text, sazumi_size = 12, sazumi_weight = if (sazumi_on == true) 700 else 600, sazumi_color = sazumi_ink, sazumi_lines = 1)
     }
 }
 
 @Composable
 private fun Filters(sazumi_picked: Int, sazumi_pick: (Int) -> Unit) = Row(
-    Modifier.center().padding(6.dp, 10.dp, 6.dp, 2.dp), Arrangement.spacedBy(4.dp),
+    Modifier.center().padding(20.dp, 10.dp, 20.dp, 2.dp), Arrangement.spacedBy(8.dp),
 ) {
     sazumi_filters.forEachIndexed { sazumi_index, sazumi_name ->
         val sazumi_on = sazumi_index == sazumi_picked
-        val sazumi_ink by animateColorAsState(if (sazumi_on) sazumi_berry else sazumi_quiet, quick(), label = "ink")
-        val sazumi_mark = animateFloatAsState(if (sazumi_on) 1f else 0f, calm(), label = "mark")
+        val sazumi_fill by animateColorAsState(if (sazumi_on) sazumi_mine else sazumi_field, quick(), label = "chip")
         Box(
             Modifier.tap(sazumi_role = Role.Tab, sazumi_state = if (sazumi_on) "Selected" else null) { if (!sazumi_on) sazumi_pick(sazumi_index) }
-                .heightIn(min = 44.dp).padding(horizontal = 14.dp),
+                .heightIn(min = 44.dp),
             Alignment.Center,
         ) {
             Txt(
-                sazumi_name,
-                Modifier.drawBehind {
-                    val sazumi_wide = size.width * sazumi_mark.value
-                    drawRect(sazumi_berry, Offset((size.width - sazumi_wide) / 2, size.height - 2.dp.toPx()), Size(sazumi_wide, 2.dp.toPx()))
-                }.padding(vertical = 7.dp),
-                sazumi_weight = if (sazumi_on) 700 else 600, sazumi_color = sazumi_ink, sazumi_lines = 1,
+                sazumi_name, Modifier.background(sazumi_fill, RoundedCornerShape(18.dp)).padding(14.dp, 7.dp),
+                sazumi_weight = 600, sazumi_color = if (sazumi_on) sazumi_plum else sazumi_quiet, sazumi_lines = 1,
             )
         }
     }

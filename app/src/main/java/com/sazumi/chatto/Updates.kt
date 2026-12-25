@@ -174,7 +174,7 @@ fun UpdateCard(sazumi_modifier: Modifier = Modifier) {
             if (!sazumi_busy) {
                 Box(
                     Modifier.tap { sazumi_engine.act { sazumi_engine.sazumi_updates.install() } }
-                        .background(sazumi_berry, RoundedCornerShape(14.dp)).heightIn(min = 44.dp).padding(horizontal = 16.dp),
+                        .background(sazumi_plum, RoundedCornerShape(22.dp)).heightIn(min = 44.dp).padding(horizontal = 16.dp),
                     Alignment.Center,
                 ) {
                     Txt(if (sazumi_shown.sazumi_problem.isEmpty()) "Update" else "Retry", sazumi_weight = 700, sazumi_color = Color.White, sazumi_lines = 1)

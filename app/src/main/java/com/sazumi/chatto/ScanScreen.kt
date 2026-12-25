@@ -373,7 +373,7 @@ private fun Finder(
     val sazumi_side = minOf(maxWidth * .68f, maxHeight - 32.dp, 340.dp).coerceAtLeast(80.dp)
     val sazumi_ink by animateColorAsState(
         when (sazumi_phase) {
-            Scan.Same -> sazumi_ok
+            Scan.Same -> sazumi_sure
             Scan.Different -> sazumi_wine
             else -> sazumi_coral
         },
@@ -471,7 +471,7 @@ private fun Panel(
                         Scan.Different -> "The codes are different"
                     },
                     sazumi_size = 18, sazumi_weight = 700, sazumi_spacing = -.01f,
-                    sazumi_color = if (sazumi_now == Scan.Same) sazumi_ok else if (sazumi_now == Scan.Different) sazumi_wine else sazumi_plum,
+                    sazumi_color = if (sazumi_now == Scan.Same) sazumi_sure else if (sazumi_now == Scan.Different) sazumi_wine else sazumi_plum,
                 )
                 Txt(
                     when (sazumi_now) {

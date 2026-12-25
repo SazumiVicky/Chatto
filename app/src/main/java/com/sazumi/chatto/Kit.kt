@@ -91,8 +91,9 @@ import java.util.Calendar
 import java.util.Date
 
 val sazumi_plum = Color(0xFF3A2620)
-val sazumi_berry = Color(0xFF1F5562)
-val sazumi_rose = Color(0xFF1F5562)
+val sazumi_berry = Color(0xFFB84A1F)
+val sazumi_rose = Color(0xFFB84A1F)
+val sazumi_sure = Color(0xFF1668C7)
 val sazumi_wine = Color(0xFFB8323F)
 val sazumi_paper = Color(0xFFFFFFFF)
 val sazumi_peach = Color(0xFFFFEBE2)
@@ -115,7 +116,7 @@ val sazumi_ok = Color(0xFF0B7558)
 val sazumi_faded = Color(0xFFA38D85)
 
 private val sazumi_palette = listOf(
-    Color(0xFFCDEFF0), Color(0xFFFBE7C6), Color(0xFFD3E6FA), Color(0xFFD9F2E2), Color(0xFFFBDDD3), Color(0xFFDDE3F8),
+    Color(0xFFE7DFF8), Color(0xFFFBE7C6), Color(0xFFD3E6FA), Color(0xFFF9DDE7), Color(0xFFFBDDD3), Color(0xFFDDE3F8),
 )
 
 val sazumi_smooth = CubicBezierEasing(.2f, .8f, .2f, 1f)
@@ -608,7 +609,7 @@ fun SettingRow(
             .heightIn(min = if (sazumi_icon == null) 54.dp else 56.dp).padding(vertical = 6.dp),
         Arrangement.spacedBy(if (sazumi_icon == null) 10.dp else 14.dp), Alignment.CenterVertically,
     ) {
-        if (sazumi_icon != null) Glyph(sazumi_icon, 22.dp, sazumi_color = if (sazumi_color == sazumi_plum) sazumi_berry else sazumi_color)
+        if (sazumi_icon != null) Glyph(sazumi_icon, 22.dp, sazumi_color = if (sazumi_color == sazumi_plum) sazumi_quiet else sazumi_color)
         Txt(sazumi_text, Modifier.weight(1f), if (sazumi_icon == null) 15 else 16, 600, sazumi_color)
         sazumi_end()
     }
@@ -626,7 +627,7 @@ fun BoxScope.Popup(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnS
     )
     Box(Modifier.matchParentSize().safeDrawingPadding().padding(28.dp, 16.dp), Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 340.dp).fillMaxWidth()
+            Modifier.widthIn(max = 356.dp).fillMaxWidth()
                 .graphicsLayer {
                     alpha = sazumi_shown.value
                     scaleX = .95f + .05f * sazumi_shown.value
@@ -650,14 +651,14 @@ fun BoxScope.Ask(
     sazumi_close: () -> Unit,
 ) = Popup(sazumi_close) { sazumi_leave ->
     if (sazumi_icon != null) Image(sazumi_icon, null, Modifier.padding(start = 12.dp, bottom = 12.dp).size(40.dp))
-    Txt(sazumi_title, Modifier.padding(horizontal = 12.dp), 18, 700)
-    if (sazumi_text.isNotEmpty()) Txt(sazumi_text, Modifier.padding(12.dp, 8.dp, 12.dp, 0.dp), sazumi_color = sazumi_quiet, sazumi_line_height = 1.45f)
+    Txt(sazumi_title, Modifier.padding(horizontal = 12.dp), 20, 700)
+    if (sazumi_text.isNotEmpty()) Txt(sazumi_text, Modifier.padding(12.dp, 10.dp, 12.dp, 0.dp), 16, sazumi_color = sazumi_soft, sazumi_line_height = 1.4f)
     val sazumi_buttons = @Composable {
         sazumi_acts.forEach { sazumi_act ->
             Box(
                 Modifier.tap { sazumi_leave(sazumi_act.sazumi_action) }.heightIn(min = 48.dp).padding(12.dp, 6.dp),
                 Alignment.Center,
-            ) { Txt(sazumi_act.sazumi_text, sazumi_weight = 700, sazumi_color = if (sazumi_act.sazumi_danger) sazumi_wine else sazumi_plum) }
+            ) { Txt(sazumi_act.sazumi_text, sazumi_size = 16, sazumi_weight = 700, sazumi_color = if (sazumi_act.sazumi_danger) sazumi_wine else sazumi_plum) }
         }
     }
     if (sazumi_acts.size > 2) Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.End) { sazumi_buttons() }

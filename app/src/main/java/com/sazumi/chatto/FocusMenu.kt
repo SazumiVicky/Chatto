@@ -202,17 +202,15 @@ private fun Reactions(sazumi_mark: String?, sazumi_react: (String) -> Unit) {
 
 @Composable
 private fun Choices(sazumi_choices: List<Choice>) = Column(
-    Modifier.width(242.dp).background(Color.White, RoundedCornerShape(18.dp)).padding(16.dp, 4.dp),
+    Modifier.width(242.dp).background(Color.White, RoundedCornerShape(14.dp)).padding(vertical = 6.dp),
 ) {
-    sazumi_choices.forEachIndexed { sazumi_index, sazumi_choice ->
-        if (sazumi_index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
-        val sazumi_ink = if (sazumi_choice.sazumi_danger) sazumi_wine else sazumi_plum
+    sazumi_choices.forEach { sazumi_choice ->
         Row(
-            Modifier.fillMaxWidth().tap(sazumi_action = sazumi_choice.sazumi_action).heightIn(min = 50.dp),
-            Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+            Modifier.fillMaxWidth().tap(sazumi_action = sazumi_choice.sazumi_action).heightIn(min = 48.dp).padding(horizontal = 18.dp),
+            Arrangement.spacedBy(20.dp), Alignment.CenterVertically,
         ) {
-            Glyph(sazumi_choice.sazumi_icon, 21.dp, sazumi_color = sazumi_ink)
-            Txt(sazumi_choice.sazumi_text, sazumi_weight = 600, sazumi_color = sazumi_ink, sazumi_lines = 1)
+            Glyph(sazumi_choice.sazumi_icon, 23.dp, sazumi_color = if (sazumi_choice.sazumi_danger) sazumi_wine else sazumi_quiet)
+            Txt(sazumi_choice.sazumi_text, sazumi_size = 16, sazumi_color = if (sazumi_choice.sazumi_danger) sazumi_wine else sazumi_plum, sazumi_lines = 1)
         }
     }
 }

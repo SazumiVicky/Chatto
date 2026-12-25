@@ -27,6 +27,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -74,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -166,6 +168,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     }
     LaunchedEffect(sazumi_chat?.sazumi_group) { if (sazumi_chat?.sazumi_group == false) sazumi_engine.refreshPerson(sazumi_id) }
     val sazumi_near_end by remember { derivedStateOf { sazumi_state.firstVisibleItemIndex > sazumi_limit - 40 } }
+    val sazumi_far by remember { derivedStateOf { sazumi_state.firstVisibleItemIndex > 5 } }
     LaunchedEffect(sazumi_near_end) { if (sazumi_near_end && sazumi_list.size >= sazumi_limit) sazumi_limit += 80 }
 
     val sazumi_picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
@@ -253,7 +256,11 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     val sazumi_last = sazumi_newer == null || sazumi_newer.sazumi_sender != sazumi_message.sazumi_sender ||
                         sazumi_newer.sazumi_type == "notice" || daysAgo(sazumi_newer.sazumi_at) != daysAgo(sazumi_message.sazumi_at)
                     Column(Modifier.center().padding(top = if (sazumi_joined) 3.dp else 10.dp), Arrangement.spacedBy(10.dp)) {
-                        if (sazumi_new_day) Txt(dayOf(sazumi_message.sazumi_at), Modifier.align(Alignment.CenterHorizontally), 13, 600, sazumi_quiet)
+                        if (sazumi_new_day) Txt(
+                            dayOf(sazumi_message.sazumi_at),
+                            Modifier.align(Alignment.CenterHorizontally).background(Color.White, RoundedCornerShape(12.dp)).padding(12.dp, 4.dp),
+                            13, 600, sazumi_quiet,
+                        )
                         if (sazumi_message.sazumi_type == "notice") {
                             Txt(
                                 sazumi_message.sazumi_text, Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 24.dp),
@@ -281,6 +288,12 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                 }
                 if (sazumi_messages != null && sazumi_chat != null && sazumi_list.size < sazumi_limit) item("lock") {
                     LockNote(sazumi_chat?.sazumi_group == true) { sazumi_nav.go("code:$sazumi_id") }
+                }
+            }
+            if (sazumi_far) JumpDown {
+                sazumi_scope.launch {
+                    if (sazumi_state.firstVisibleItemIndex > 30) sazumi_state.scrollToItem(20)
+                    sazumi_state.animateScrollToItem(0)
                 }
             }
             Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).sides().center()) {
@@ -439,6 +452,21 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
 }
 
 @Composable
+private fun JumpDown(sazumi_action: () -> Unit) = Box(
+    Modifier.layout { sazumi_part, sazumi_limits ->
+        val sazumi_size = sazumi_part.measure(sazumi_limits.copy(minHeight = 0))
+        layout(sazumi_size.width, 0) { sazumi_size.place(0, -sazumi_size.height) }
+    }.sides().center().padding(end = 12.dp, bottom = 8.dp),
+    Alignment.CenterEnd,
+) {
+    Box(
+        Modifier.zoom(rememberPop(Unit)).size(44.dp).tap("Go to the newest message", sazumi_action = sazumi_action)
+            .background(Color.White, CircleShape).border(1.dp, sazumi_line, CircleShape),
+        Alignment.Center,
+    ) { Glyph(Icons.sazumi_shrink, 22.dp, sazumi_color = sazumi_quiet) }
+}
+
+@Composable
 private fun LockNote(sazumi_group: Boolean, sazumi_open: () -> Unit) = Box(Modifier.fillMaxWidth(), Alignment.Center) {
     Row(
         (if (sazumi_group) Modifier else Modifier.tap(sazumi_action = sazumi_open)).heightIn(min = 44.dp),
@@ -485,7 +513,8 @@ private fun quoteOf(
 
 @Composable
 private fun Quote(sazumi_quote: Pair<String, String>, sazumi_modifier: Modifier, sazumi_fill: Color) = Column(
-    sazumi_modifier.background(sazumi_fill, RoundedCornerShape(10.dp)).padding(10.dp, 7.dp),
+    sazumi_modifier.clip(RoundedCornerShape(10.dp)).background(sazumi_fill)
+        .drawBehind { drawRect(sazumi_berry, size = Size(4.dp.toPx(), size.height)) }.padding(14.dp, 7.dp, 10.dp, 7.dp),
 ) {
     Txt(sazumi_quote.first, sazumi_size = 13, sazumi_weight = 700, sazumi_color = sazumi_rose, sazumi_lines = 1)
     Txt(sazumi_quote.second, sazumi_size = 14, sazumi_lines = 2)
@@ -610,7 +639,7 @@ private fun BubbleBody(
             "once_photo", "once_video" -> Column(Modifier.padding(14.dp, 9.dp, 14.dp, 7.dp)) {
                 val sazumi_ready = !sazumi_own && sazumi_message.sazumi_local == 1
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).background(if (sazumi_ready) sazumi_berry else Color(0x1A1F5562), CircleShape), Alignment.Center) {
+                    Box(Modifier.size(44.dp).background(if (sazumi_ready) sazumi_berry else Color(0x1AB84A1F), CircleShape), Alignment.Center) {
                         Glyph(Icons.sazumi_once, 25.dp, sazumi_color = if (sazumi_ready) Color.White else sazumi_rose)
                     }
                     Column(Modifier.widthIn(min = 96.dp)) {
@@ -901,7 +930,7 @@ private fun Composer(
                 sazumi_draft, "Message", Modifier.weight(1f), sazumi_radius = 25.dp, sazumi_height = 50.dp,
                 sazumi_fill = Color.White, sazumi_lines = 5,
                 sazumi_keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                sazumi_start = { IconButton(Icons.sazumi_plus, "Add photo or video", sazumi_color = sazumi_berry, sazumi_action = sazumi_add) },
+                sazumi_start = { IconButton(Icons.sazumi_plus, "Add photo or video", sazumi_color = sazumi_quiet, sazumi_action = sazumi_add) },
             ) {
                 sazumi_draft = it
                 if (it.isNotBlank()) sazumi_engine.typeIn(sazumi_chat)

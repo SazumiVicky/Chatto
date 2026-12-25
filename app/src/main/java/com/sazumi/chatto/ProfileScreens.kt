@@ -311,7 +311,7 @@ fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
         }
         Txt(
             sazumi_note, Modifier.padding(top = 7.dp), 14, 600,
-            if (sazumi_official) sazumi_quiet else if (sazumi_check == "ok") sazumi_ok else if (sazumi_check == "taken" || sazumi_check == "rule") sazumi_wine else sazumi_quiet,
+            if (sazumi_official) sazumi_quiet else if (sazumi_check == "ok") sazumi_sure else if (sazumi_check == "taken" || sazumi_check == "rule") sazumi_wine else sazumi_quiet,
         )
         Txt("About", Modifier.padding(top = 15.dp, bottom = 8.dp), sazumi_weight = 700)
         Field(

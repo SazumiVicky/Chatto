@@ -96,9 +96,9 @@ private class Paint(val sazumi_name: String, val sazumi_fill: Color, val sazumi_
 private val sazumi_paints = listOf(
     Paint("Honey", Color(0xFFFBD9A5), sazumi_plum),
     Paint("Coral", Color(0xFFFBC9B8), sazumi_plum),
-    Paint("Lagoon", Color(0xFF00718F), Color.White),
+    Paint("Plum", Color(0xFF8E3B5E), Color.White),
     Paint("Sky", Color(0xFFBFE0F7), sazumi_plum),
-    Paint("Deep sea", Color(0xFF0A2F3C), Color.White),
+    Paint("Night", Color(0xFF2B2740), Color.White),
 )
 
 private val sazumi_audiences = listOf("All friends", "Close friends", "Only me")
@@ -486,7 +486,7 @@ private fun BoxScope.Audience(
     sazumi_pick: (Int) -> Unit,
 ) = Popup(sazumi_leave_it) { sazumi_leave ->
     fun people(sazumi_count: Int) = if (sazumi_count == 1) "1 person" else "$sazumi_count people"
-    Txt("Who can see it", Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), 18, 700)
+    Txt("Who can see it", Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), 20, 700)
     listOf(people(sazumi_all), people(sazumi_close), "Nobody else can see it").forEachIndexed { sazumi_index, sazumi_note ->
         val sazumi_on = sazumi_index == sazumi_picked
         Row(

@@ -362,7 +362,7 @@ private fun CallLogLine(
         }
         Txt(shortOf(sazumi_call.sazumi_at), sazumi_size = 13, sazumi_color = sazumi_quiet)
         if (sazumi_person.sazumi_state == Person.sazumi_friend && !sazumi_person.sazumi_blocked) {
-            IconButton(Icons.sazumi_phone, "Call ${sazumi_person.sazumi_title}", sazumi_color = sazumi_berry, sazumi_action = sazumi_dial)
+            IconButton(Icons.sazumi_phone, "Call ${sazumi_person.sazumi_title}",sazumi_action = sazumi_dial)
         }
     }
 }

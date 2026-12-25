@@ -2,7 +2,7 @@
 
 Chatto is a simple chat app for Android with end-to-end encryption. Sign in with your email and a 6-digit code, find friends by username, call them, and share messages, photos, videos, voice messages and stories that disappear after 24 hours. Photos and videos can also be sent to be viewed only once.
 
-[![Download Chatto.apk](https://img.shields.io/badge/Download-Chatto.apk-1F5562?style=for-the-badge)](https://github.com/SazumiVicky/Chatto/releases/latest/download/Chatto.apk)
+[![Download Chatto.apk](https://img.shields.io/badge/Download-Chatto.apk-B84A1F?style=for-the-badge)](https://github.com/SazumiVicky/Chatto/releases/latest/download/Chatto.apk)
 
 ## Install
 
