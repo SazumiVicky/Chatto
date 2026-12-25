@@ -199,7 +199,7 @@ private fun CatPeek(sazumi_modifier: Modifier) {
     val sazumi_ears = remember { pathOf(sazumi_cat_ears) }
     val sazumi_nose = remember { pathOf(sazumi_cat_nose) }
     val sazumi_mouth = remember { pathOf(sazumi_cat_mouth) }
-    Box(sazumi_modifier.clip(RoundedCornerShape(0.dp, 0.dp, 36.dp, 36.dp)).background(Color(0xFFFFB59C))) {
+    Box(sazumi_modifier.clip(RoundedCornerShape(0.dp, 0.dp, 36.dp, 36.dp)).sea()) {
         Canvas(Modifier.fillMaxSize()) {
             val sazumi_scale = minOf(size.width / 390f, size.height / 446f)
             withTransform({

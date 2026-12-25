@@ -64,6 +64,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -76,12 +77,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -138,6 +140,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     var sazumi_held by remember { mutableStateOf<Held?>(null) }
     val sazumi_shift = remember { Animatable(0f) }
     val sazumi_frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    var sazumi_doomed by remember { mutableStateOf<Message?>(null) }
     var sazumi_viewed by remember { mutableStateOf<Message?>(null) }
     var sazumi_once by remember { mutableStateOf<Message?>(null) }
     var sazumi_sending by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -165,7 +168,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
         if (sazumi_state.firstVisibleItemIndex <= 2 || sazumi_list.firstOrNull()?.sazumi_sender == sazumi_me) sazumi_state.animateScrollToItem(0)
     }
     LaunchedEffect(sazumi_chat?.sazumi_group) { if (sazumi_chat?.sazumi_group == false) sazumi_engine.refreshPerson(sazumi_id) }
-    val sazumi_near_end = sazumi_state.firstVisibleItemIndex > sazumi_limit - 40
+    val sazumi_near_end by remember { derivedStateOf { sazumi_state.firstVisibleItemIndex > sazumi_limit - 40 } }
     LaunchedEffect(sazumi_near_end) { if (sazumi_near_end && sazumi_list.size >= sazumi_limit) sazumi_limit += 80 }
 
     val sazumi_picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
@@ -198,7 +201,11 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     AskNotifications(sazumi_list.any { it.sazumi_sender == sazumi_me && it.sazumi_type != "notice" })
 
     Box(Modifier.fillMaxSize().background(sazumi_paper).onGloballyPositioned { sazumi_frame[0] = it }) {
-        Column(Modifier.fillMaxSize().then(if (sazumi_held != null) Modifier.blur((22 * sazumi_shift.value).dp) else Modifier)) {
+        Column(Modifier.fillMaxSize().graphicsLayer {
+            val sazumi_blur = 22.dp.toPx() * sazumi_shift.value
+            clip = sazumi_blur > 1f
+            renderEffect = if (sazumi_blur > 1f) BlurEffect(sazumi_blur, sazumi_blur, TileMode.Clamp) else null
+        }) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 75.dp).padding(6.dp, 6.dp, 8.dp, 0.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -284,6 +291,9 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         }
                     }
                 }
+                if (sazumi_messages != null && sazumi_chat != null && sazumi_list.size < sazumi_limit) item("lock") {
+                    LockNote(sazumi_chat?.sazumi_group == true) { sazumi_nav.go("code:$sazumi_id") }
+                }
             }
             Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
                 when {
@@ -337,7 +347,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
             val sazumi_message = sazumi_by_id[sazumi_holding.sazumi_message.sazumi_id] ?: sazumi_holding.sazumi_message
             val sazumi_own = sazumi_message.sazumi_sender == sazumi_me
             val sazumi_mark = sazumi_loves_by[sazumi_message.sazumi_id]?.firstOrNull { it.sazumi_person == sazumi_me }?.sazumi_emoji?.ifEmpty { "❤️" }
-            val sazumi_talk = sazumi_message.sazumi_type != "call"
+            val sazumi_talk = sazumi_message.sazumi_type != "call" && sazumi_message.sazumi_type != "gone"
             val sazumi_can = sazumi_talk && sazumi_chat?.sazumi_state == Chat.sazumi_active && sazumi_person?.sazumi_blocked != true
             FocusMenu(
                 sazumi_holding, sazumi_own, sazumi_shift, sazumi_mark,
@@ -350,9 +360,8 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     if (sazumi_talk && sazumi_message.sazumi_text.isNotEmpty()) {
                         add(Choice(Icons.sazumi_copy, "Copy") { copy(sazumi_context, sazumi_message.sazumi_text); release() })
                     }
-                    add(Choice(Icons.sazumi_trash, "Delete for me", true) {
-                        if (sazumi_player.sazumi_message == sazumi_message.sazumi_id) sazumi_player.stop()
-                        sazumi_engine.deleteMessage(sazumi_message)
+                    add(Choice(Icons.sazumi_trash, "Delete", true) {
+                        sazumi_doomed = sazumi_message
                         release()
                     })
                 },
@@ -362,6 +371,33 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     sazumi_message, sazumi_own, if (sazumi_chat?.sazumi_group == true) nameOf(sazumi_message, sazumi_names, sazumi_me) else "",
                     quoteOf(sazumi_message, sazumi_by_id, sazumi_names, sazumi_me), sazumi_player, sazumi_chat?.sazumi_state == Chat.sazumi_request,
                 )
+            }
+        }
+        sazumi_doomed?.let { sazumi_message ->
+            val sazumi_all = sazumi_message.sazumi_sender == sazumi_me && sazumi_message.sazumi_type != "call" &&
+                sazumi_message.sazumi_type != "gone" && sazumi_chat?.sazumi_state == Chat.sazumi_active && sazumi_person?.sazumi_blocked != true
+            Sheet({ sazumi_doomed = null }) {
+                Txt("Delete message?", sazumi_size = 21, sazumi_weight = 800, sazumi_spacing = -.03f)
+                Txt(
+                    if (sazumi_all) "Deleting for everyone removes it from their phone the next time it connects. They may have seen it already."
+                    else "It is removed from this phone only.",
+                    Modifier.padding(top = 6.dp, bottom = 18.dp), sazumi_color = sazumi_soft,
+                )
+                if (sazumi_all) {
+                    MainButton("Delete for everyone") {
+                        if (sazumi_player.sazumi_message == sazumi_message.sazumi_id) sazumi_player.stop()
+                        sazumi_engine.deleteForAll(sazumi_message)
+                        sazumi_doomed = null
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                SoftButton("Delete for me") {
+                    if (sazumi_player.sazumi_message == sazumi_message.sazumi_id) sazumi_player.stop()
+                    sazumi_engine.deleteMessage(sazumi_message)
+                    sazumi_doomed = null
+                }
+                Spacer(Modifier.height(8.dp))
+                SoftButton("Cancel", sazumi_color = sazumi_plum) { sazumi_doomed = null }
             }
         }
         if (sazumi_ask == "block") {
@@ -399,6 +435,24 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                 sazumi_sending = null
             }
         }
+    }
+}
+
+@Composable
+private fun LockNote(sazumi_group: Boolean, sazumi_open: () -> Unit) = Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), Alignment.Center) {
+    Row(
+        Modifier.widthIn(max = 340.dp).then(if (sazumi_group) Modifier else Modifier.tap(sazumi_action = sazumi_open))
+            .background(sazumi_cream, RoundedCornerShape(20.dp)).padding(14.dp, 12.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).background(Color.White, CircleShape), Alignment.Center) {
+            Glyph(Icons.sazumi_lock, 19.dp, sazumi_color = sazumi_berry)
+        }
+        Txt(
+            "Messages and calls are end-to-end encrypted. Only people in this chat can read or listen to them. Not even Chatto can." +
+                if (sazumi_group) "" else " Tap to verify.",
+            Modifier.weight(1f, false), 13, 600, sazumi_soft,
+        )
     }
 }
 
@@ -440,7 +494,7 @@ private fun quoteOf(
 private fun Quote(sazumi_quote: Pair<String, String>, sazumi_modifier: Modifier, sazumi_fill: Color) = Column(
     sazumi_modifier.clip(RoundedCornerShape(12.dp)).background(sazumi_fill).padding(10.dp, 7.dp),
 ) {
-    Txt(sazumi_quote.first, sazumi_size = 13, sazumi_weight = 700, sazumi_color = sazumi_wine, sazumi_lines = 1)
+    Txt(sazumi_quote.first, sazumi_size = 13, sazumi_weight = 700, sazumi_color = sazumi_rose, sazumi_lines = 1)
     Txt(sazumi_quote.second, sazumi_size = 14, sazumi_lines = 2)
 }
 
@@ -526,11 +580,11 @@ private fun BubbleBody(
 ) {
     val sazumi_shape = if (sazumi_own) RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp) else RoundedCornerShape(22.dp, 22.dp, 22.dp, 6.dp)
     val sazumi_fill = if (sazumi_own) sazumi_mine else sazumi_theirs
-    val sazumi_faint = if (sazumi_own) Color(0xFF6B3040) else sazumi_soft
+    val sazumi_faint = if (sazumi_own) Color(0xFF2C5468) else sazumi_soft
     val sazumi_photo = sazumi_message.sazumi_type == "photo" || sazumi_message.sazumi_type == "video"
     val sazumi_info = remember(sazumi_message.sazumi_file) { decodeInfo(sazumi_message.sazumi_file) }
     Column(sazumi_outer.widthIn(max = 276.dp).clip(sazumi_shape).background(sazumi_fill).then(sazumi_inner)) {
-        if (sazumi_name.isNotEmpty()) Txt(sazumi_name, Modifier.padding(15.dp, 9.dp, 15.dp, if (sazumi_photo) 7.dp else 0.dp), 13, 700, sazumi_wine, sazumi_lines = 1)
+        if (sazumi_name.isNotEmpty()) Txt(sazumi_name, Modifier.padding(15.dp, 9.dp, 15.dp, if (sazumi_photo) 7.dp else 0.dp), 13, 700, sazumi_rose, sazumi_lines = 1)
         if (sazumi_quote != null) Quote(sazumi_quote, Modifier.padding(8.dp, 8.dp, 8.dp, if (sazumi_photo) 8.dp else 0.dp), Color(0x80FFFFFF))
         when (sazumi_message.sazumi_type) {
             "photo", "video" -> Box(contentAlignment = Alignment.Center) {
@@ -568,8 +622,8 @@ private fun BubbleBody(
             "once_photo", "once_video" -> Column(Modifier.padding(12.dp, 10.dp, 15.dp, 9.dp)) {
                 val sazumi_ready = !sazumi_own && sazumi_message.sazumi_local == 1
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).background(if (sazumi_ready) sazumi_berry else Color(0x24A8274E), CircleShape), Alignment.Center) {
-                        Glyph(Icons.sazumi_once, 25.dp, sazumi_color = if (sazumi_ready) Color.White else sazumi_wine)
+                    Box(Modifier.size(44.dp).background(if (sazumi_ready) sazumi_berry else Color(0x24087A9F), CircleShape), Alignment.Center) {
+                        Glyph(Icons.sazumi_once, 25.dp, sazumi_color = if (sazumi_ready) Color.White else sazumi_rose)
                     }
                     Column(Modifier.widthIn(min = 96.dp)) {
                         Txt(if (sazumi_message.sazumi_video) "Video" else "Photo", sazumi_weight = 700, sazumi_lines = 1)
@@ -587,6 +641,11 @@ private fun BubbleBody(
                     }
                 }
                 Row(Modifier.align(Alignment.End), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { Stamp(sazumi_message, sazumi_own, sazumi_faint) }
+            }
+            "gone" -> Row(Modifier.padding(13.dp, 10.dp, 15.dp, 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Glyph(Icons.sazumi_trash, 17.dp, sazumi_color = sazumi_faint)
+                Txt(if (sazumi_own) "You deleted this message" else "This message was deleted", Modifier.weight(1f, false), 14, sazumi_color = sazumi_faint)
+                Txt(hourOf(sazumi_message.sazumi_at), sazumi_size = 12, sazumi_color = sazumi_faint)
             }
             "voice" -> Column(Modifier.padding(15.dp, 11.dp)) {
                 VoiceLine(sazumi_message, sazumi_player, sazumi_request)
@@ -625,7 +684,7 @@ private fun VideoCover(sazumi_info: SealedInfo, sazumi_modifier: Modifier) {
 @Composable
 private fun Stamp(sazumi_message: Message, sazumi_own: Boolean, sazumi_ink: Color) {
     Txt(hourOf(sazumi_message.sazumi_at), sazumi_size = 12, sazumi_color = sazumi_ink)
-    if (sazumi_own) StatusMark(sazumi_message.sazumi_status, 19, Color(0xFF80606B))
+    if (sazumi_own) StatusMark(sazumi_message.sazumi_status, 18, Color(0xFF557A8C))
 }
 
 @Composable
@@ -717,7 +776,7 @@ private fun Bars(sazumi_bars: List<Int>, sazumi_progress: Float, sazumi_playing:
             val sazumi_grow = if (sazumi_phase == null) 1f else 1f + .7f * FastOutSlowInEasing.transform(1f - kotlin.math.abs(sazumi_phase * 2 - 1f))
             val sazumi_tall = minOf(sazumi_height.dp.toPx() * sazumi_grow, size.height)
             drawRoundRect(
-                if (sazumi_index.toFloat() / sazumi_bars.size < sazumi_progress) sazumi_berry else Color(0xFFB498AA),
+                if (sazumi_index.toFloat() / sazumi_bars.size < sazumi_progress) sazumi_berry else Color(0xFF93B3C2),
                 Offset(sazumi_index * 6.dp.toPx(), (size.height - sazumi_tall) / 2),
                 Size(3.5.dp.toPx(), sazumi_tall),
                 CornerRadius(2.dp.toPx()),
@@ -758,7 +817,7 @@ private fun TypingBubble(sazumi_label: String) {
             )
             Canvas(Modifier.size(9.dp)) {
                 drawCircle(
-                    lerp(Color(0xFFCDAEBE), sazumi_berry, sazumi_wave.value),
+                    lerp(Color(0xFFA6C8D6), sazumi_berry, sazumi_wave.value),
                     size.width / 2 * (1f + .2f * sazumi_wave.value),
                     center + Offset(0f, -7.dp.toPx() * sazumi_wave.value),
                 )
@@ -924,7 +983,7 @@ private fun Composer(
             }
         } else {
             Box(Modifier.heightIn(min = 52.dp), Alignment.Center) {
-                Box(Modifier.size(48.dp).tap("Add photo or video",sazumi_action = sazumi_add).background(sazumi_field, CircleShape), Alignment.Center) {
+                Box(Modifier.size(48.dp).tap("Add photo or video", sazumi_action = sazumi_add).background(sazumi_field, CircleShape), Alignment.Center) {
                     Glyph(Icons.sazumi_plus_thin, 24.dp)
                 }
             }

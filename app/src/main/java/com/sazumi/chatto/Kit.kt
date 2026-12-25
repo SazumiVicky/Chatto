@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,12 +50,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
@@ -82,28 +86,55 @@ import coil3.compose.AsyncImage
 import java.util.Calendar
 import java.util.Date
 
-val sazumi_plum = Color(0xFF3A1730)
-val sazumi_berry = Color(0xFFC2345F)
-val sazumi_rose = Color(0xFFB82F58)
-val sazumi_wine = Color(0xFFA8274E)
-val sazumi_paper = Color(0xFFFFFAF7)
-val sazumi_peach = Color(0xFFFFE1D3)
-val sazumi_cream = Color(0xFFFFEDE4)
-val sazumi_coral = Color(0xFFFF9D80)
-val sazumi_mine = Color(0xFFFFD3C2)
-val sazumi_theirs = Color(0xFFF3EAEF)
-val sazumi_field = Color(0xFFF8EDEA)
-val sazumi_line = Color(0xFFF1E4E4)
-val sazumi_soft = Color(0xFF6F5466)
-val sazumi_quiet = Color(0xFF765A6C)
-val sazumi_idle = Color(0xFFEADDE3)
-val sazumi_ring_off = Color(0xFFDCCBD4)
-val sazumi_green = Color(0xFF1E9E6A)
+val sazumi_plum = Color(0xFF0B2E45)
+val sazumi_berry = Color(0xFF087A9F)
+val sazumi_rose = Color(0xFF076A8A)
+val sazumi_wine = Color(0xFFBA3445)
+val sazumi_paper = Color(0xFFF6FBFD)
+val sazumi_peach = Color(0xFFC9ECF5)
+val sazumi_cream = Color(0xFFE2F4F9)
+val sazumi_coral = Color(0xFF6FD9E3)
+val sazumi_mine = Color(0xFFC6EBF6)
+val sazumi_theirs = Color(0xFFE8F0F4)
+val sazumi_field = Color(0xFFE9F3F7)
+val sazumi_line = Color(0xFFDCE9EF)
+val sazumi_soft = Color(0xFF3F5B6B)
+val sazumi_quiet = Color(0xFF4F6B7A)
+val sazumi_idle = Color(0xFFD5E3EA)
+val sazumi_ring_off = Color(0xFFC3D6DF)
+val sazumi_green = Color(0xFF12A67A)
 
 private val sazumi_palette = listOf(
-    Color(0xFFFFD98A), Color(0xFFFFC1AB), Color(0xFFC9E3F7), Color(0xFFC6E9D5),
-    Color(0xFFE8D3F1), Color(0xFFFFDDB5), Color(0xFFE4DAE1),
+    Color(0xFFFFE0A3), Color(0xFFFFCBB9), Color(0xFFBFE1F8), Color(0xFFBCEBDB),
+    Color(0xFFD6D9F8), Color(0xFFA9E3EA), Color(0xFFD5E4EB),
 )
+
+private val sazumi_water = Brush.verticalGradient(listOf(Color(0xFFA5E1F1), Color(0xFFD6F3F4)))
+
+fun Modifier.sea(sazumi_drift: State<Float>? = null) = drawWithCache {
+    val sazumi_long = size.width.coerceAtLeast(1f)
+    fun wave(sazumi_level: Float, sazumi_tall: Float) = Path().apply {
+        var sazumi_x = -sazumi_long
+        moveTo(sazumi_x, sazumi_level)
+        while (sazumi_x < size.width) {
+            quadraticTo(sazumi_x + sazumi_long * .25f, sazumi_level - sazumi_tall, sazumi_x + sazumi_long * .5f, sazumi_level)
+            quadraticTo(sazumi_x + sazumi_long * .75f, sazumi_level + sazumi_tall, sazumi_x + sazumi_long, sazumi_level)
+            sazumi_x += sazumi_long
+        }
+        lineTo(sazumi_x, size.height)
+        lineTo(-sazumi_long, size.height)
+        close()
+    }
+    val sazumi_tall = minOf(size.height * .16f, 34.dp.toPx())
+    val sazumi_back = wave(size.height * .58f, sazumi_tall)
+    val sazumi_front = wave(size.height * .76f, sazumi_tall * .8f)
+    onDrawBehind {
+        val sazumi_at = sazumi_drift?.value ?: .2f
+        drawRect(sazumi_water)
+        translate(sazumi_long * sazumi_at) { drawPath(sazumi_back, Color.White, .26f) }
+        translate(sazumi_long * ((1.45f - sazumi_at) % 1f)) { drawPath(sazumi_front, Color.White, .3f) }
+    }
+}
 
 val sazumi_smooth = CubicBezierEasing(.2f, .8f, .2f, 1f)
 val sazumi_spring = CubicBezierEasing(.34f, 1.5f, .5f, 1f)
@@ -280,6 +311,15 @@ object Icons {
     val sazumi_trash = icon(2f, "M4.500 6.500H19.500M9 6.500V4H15V6.500M6.500 6.500L7.500 20H16.500L17.500 6.500M10.300 10.500V16M13.700 10.500V16")
     val sazumi_once = icon(2f, "M14.500 3.360A9 9 0 1 0 20.640 9.500M17.700 5.200L18.800 6.300", "M10.300 9.500L12.300 8.200V16")
     val sazumi_clock = icon(2.2f, circle(12f, 12f, 8.5f), "M12 7.500V12L15 14")
+    val sazumi_lock = icon(2.2f, "M7 10.500H17A2 2 0 0 1 19 12.500V18A2 2 0 0 1 17 20H7A2 2 0 0 1 5 18V12.500A2 2 0 0 1 7 10.500Z", "M8 10.500V8A4 4 0 0 1 16 8V10.500")
+    val sazumi_shield = icon(2.1f, "M12 3L19.500 6V11.500C19.500 16 16.500 19.300 12 21C7.500 19.300 4.500 16 4.500 11.500V6Z", "M8.500 12L11 14.500L15.500 9.500")
+    val sazumi_down = icon(2.4f, "M12 4V14.500M7.500 10.500L12 15L16.500 10.500M5 19.500H19")
+    val sazumi_phone_full = icon(
+        2.1f,
+        "M5 4H9L11 9L8.500 10.500C9.500 13 11 14.500 13.500 15.500L15 13L20 15V19C20 20 19 21 18 21C10 20.500 3.500 14 3 6C3 5 4 4 5 4Z",
+        sazumi_filled = true,
+    )
+    val sazumi_chats_line = icon(2f, "M5 5L9 7H15L19 5L20 12C20 16 17 18 13 18H10L6 21V17C4.500 15.500 4 14 4 12Z")
 }
 
 @Composable
@@ -490,7 +530,7 @@ fun Field(
 
 @Composable
 fun Switch(sazumi_text: String, sazumi_on: Boolean, sazumi_flip: (Boolean) -> Unit) {
-    val sazumi_track by animateColorAsState(if (sazumi_on) sazumi_berry else Color(0xFFA58B9B), tween(160), label = "track")
+    val sazumi_track by animateColorAsState(if (sazumi_on) sazumi_berry else Color(0xFF86A0AE), tween(160), label = "track")
     val sazumi_knob by animateDpAsState(if (sazumi_on) 26.dp else 4.dp, tween(360, easing = sazumi_spring), label = "knob")
     SettingRow({ sazumi_flip(!sazumi_on) }, Role.Switch, if (sazumi_on) "On" else "Off", sazumi_text) {
         Box(Modifier.size(54.dp, 32.dp).clip(RoundedCornerShape(16.dp)).background(sazumi_track)) {
@@ -525,7 +565,7 @@ fun BoxScope.Sheet(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnS
     val sazumi_shift = remember { Animatable(1f) }
     LaunchedEffect(Unit) { sazumi_shift.animateTo(0f, tween(420, easing = sazumi_smooth)) }
     Box(
-        Modifier.matchParentSize().graphicsLayer { alpha = 1f - sazumi_shift.value }.background(Color(0x663A1730))
+        Modifier.matchParentSize().graphicsLayer { alpha = 1f - sazumi_shift.value }.background(Color(0x660B2E45))
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close", onClick = sazumi_close)
     )
     Column(

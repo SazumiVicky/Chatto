@@ -112,7 +112,7 @@ fun ProfileScreen(sazumi_nav: Nav) {
             val sazumi_full = maxHeight
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = sazumi_full)) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 28.dp, 28.dp)).background(sazumi_peach)
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 30.dp, 30.dp)).sea()
                         .statusBarsPadding().padding(20.dp, 14.dp, 20.dp, 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -126,7 +126,7 @@ fun ProfileScreen(sazumi_nav: Nav) {
                         Avatar(sazumi_engine.sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), it, 132.dp, 44)
                     }
                     Txt(sazumi_profile?.sazumi_name.orEmpty(), Modifier.padding(top = 14.dp), 28, 800, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
-                    Txt("@${sazumi_profile?.sazumi_username.orEmpty()}", sazumi_weight = 700, sazumi_color = sazumi_wine)
+                    Txt("@${sazumi_profile?.sazumi_username.orEmpty()}", sazumi_weight = 700, sazumi_color = sazumi_soft)
                     val sazumi_about = sazumi_profile?.sazumi_about.orEmpty()
                     if (sazumi_about.isNotEmpty()) Txt(sazumi_about, Modifier.padding(top = 2.dp), sazumi_align = TextAlign.Center)
                 }

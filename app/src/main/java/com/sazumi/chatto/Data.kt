@@ -275,6 +275,14 @@ interface ChattoDao {
     @Query("UPDATE Message SET sazumi_local=3, sazumi_file='' WHERE sazumi_id=:sazumi_id")
     fun finishOnce(sazumi_id: String)
 
+    @Query(
+        """
+        UPDATE Message SET sazumi_type='gone', sazumi_text='', sazumi_file='', sazumi_local=0, sazumi_reply='',
+            sazumi_seconds=0, sazumi_wave='', sazumi_width=0, sazumi_height=0 WHERE sazumi_id=:sazumi_id
+        """
+    )
+    fun eraseMessage(sazumi_id: String)
+
     @Query("DELETE FROM Message WHERE sazumi_id=:sazumi_id")
     fun dropMessage(sazumi_id: String)
 

@@ -71,7 +71,10 @@ jobs:
           printf '%s' "$SAZUMI_KEYSTORE_BASE64" | base64 -di > "$SAZUMI_KEYSTORE_FILE"
           set -o pipefail
           gradle :app:assembleRelease --no-daemon 2>&1 | tee "$RUNNER_TEMP/gradle.log"
-          cp app/build/outputs/apk/release/app-release.apk Chatto.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk Chatto.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk Chatto-arm64-v8a.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk Chatto-armeabi-v7a.apk
+          ls -l Chatto*.apk
 
       - name: Show build errors
         if: failure()
@@ -90,7 +93,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sazumi_version=$(sed -n 's/^sazumi_version=//p' gradle.properties | tr -d '\r')
-          gh release create "v$sazumi_version-build.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Chatto.apk \
+          gh release create "v$sazumi_version-build.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" Chatto.apk Chatto-arm64-v8a.apk Chatto-armeabi-v7a.apk \
             --target "$GITHUB_SHA" \
             --title "Chatto $sazumi_version ($GITHUB_RUN_NUMBER)" \
             --notes "Download Chatto.apk and install it on Android 8.0 or newer." \

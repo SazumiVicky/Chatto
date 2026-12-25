@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -45,12 +46,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
+private val sazumi_tabs = setOf("chats", "calls")
+
 class Nav(private val sazumi_stack: SnapshotStateList<String>) {
     val sazumi_top get() = sazumi_stack.last()
     val sazumi_deep get() = sazumi_stack.size > 1
+    var sazumi_way = 1
+        private set
 
     fun go(sazumi_screen: String) {
         val sazumi_index = sazumi_stack.indexOf(sazumi_screen)
+        sazumi_way = if (sazumi_index < 0) 1 else -1
         if (sazumi_index < 0) sazumi_stack.add(sazumi_screen)
         else while (sazumi_stack.size > sazumi_index + 1) sazumi_stack.removeAt(sazumi_stack.lastIndex)
     }
@@ -61,10 +67,12 @@ class Nav(private val sazumi_stack: SnapshotStateList<String>) {
     }
 
     fun back() {
+        sazumi_way = -1
         if (sazumi_stack.size > 1) sazumi_stack.removeAt(sazumi_stack.lastIndex)
     }
 
     fun home() {
+        sazumi_way = -1
         while (sazumi_stack.size > 1) sazumi_stack.removeAt(sazumi_stack.lastIndex)
     }
 }
@@ -140,8 +148,9 @@ private fun Home(sazumi_wanted: String, sazumi_handled: () -> Unit) {
         sazumi_nav.sazumi_top,
         Modifier.fillMaxSize(),
         transitionSpec = {
-            (fadeIn(tween(220, easing = sazumi_smooth)) + slideInHorizontally(tween(320, easing = sazumi_smooth)) { it / 12 })
-                .togetherWith(fadeOut(tween(120)))
+            val sazumi_way = if (initialState in sazumi_tabs && targetState in sazumi_tabs) 0 else sazumi_nav.sazumi_way
+            (fadeIn(tween(220, easing = sazumi_smooth)) + slideInHorizontally(tween(340, easing = sazumi_smooth)) { it / 8 * sazumi_way })
+                .togetherWith(fadeOut(tween(140)) + slideOutHorizontally(tween(340, easing = sazumi_smooth)) { -it / 16 * sazumi_way })
         },
         label = "screen",
     ) { sazumi_screen ->

@@ -69,7 +69,7 @@ object Notifier {
         val sazumi_open = openCall(sazumi_context, "ring", "")
         val sazumi_notice = NotificationCompat.Builder(sazumi_context, sazumi_ring_channel)
             .setSmallIcon(R.drawable.icon_notice)
-            .setColor(0xFFC2345F.toInt())
+            .setColor(0xFF087A9F.toInt())
             .setLargeIcon(sazumi_face)
             .setContentTitle(sazumi_name)
             .setContentText("Incoming voice call")
@@ -98,7 +98,7 @@ object Notifier {
 
     fun talking(sazumi_context: Context): Notification = NotificationCompat.Builder(sazumi_context, sazumi_talk_channel)
         .setSmallIcon(R.drawable.icon_notice)
-        .setColor(0xFFC2345F.toInt())
+        .setColor(0xFF087A9F.toInt())
         .setContentTitle("Voice call")
         .setContentText("Tap to go back to your call")
         .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -112,6 +112,7 @@ object Notifier {
         "video" -> "Video, ${clock(sazumi_seconds)}"
         "once_photo" -> "View once photo"
         "once_video" -> "View once video"
+        "gone" -> "This message was deleted"
         "voice" -> "Voice message, ${clock(sazumi_seconds)}"
         "call" -> if (sazumi_seconds > 0) "Voice call, ${clock(sazumi_seconds)}" else sazumi_text
         else -> sazumi_text
@@ -178,7 +179,7 @@ object Notifier {
         }
         val sazumi_builder = NotificationCompat.Builder(sazumi_context, sazumi_channel)
             .setSmallIcon(R.drawable.icon_notice)
-            .setColor(0xFFC2345F.toInt())
+            .setColor(0xFF087A9F.toInt())
             .setLargeIcon(sazumi_face)
             .setShortcutId(sazumi_id)
             .setStyle(sazumi_style)

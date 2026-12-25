@@ -90,7 +90,7 @@ fun BackupScreen(sazumi_nav: Nav) {
                 Txt(if (sazumi_busy) "Saving…" else if (sazumi_at != null) "Backup saved" else "No backup yet", sazumi_size = 18, sazumi_weight = 800)
                 Txt(
                     if (sazumi_at != null) "${dayOf(sazumi_at)}, ${hourOf(sazumi_at)}" else "Chats, contacts and photos",
-                    sazumi_size = 15, sazumi_color = Color(0xFF6B4A58),
+                    sazumi_size = 15, sazumi_color = sazumi_soft,
                 )
             }
         }
@@ -180,7 +180,7 @@ private fun RestoreForm(sazumi_back: (() -> Unit)?, sazumi_enter: (suspend () ->
         ) {
             Glyph(Icons.sazumi_load, 42.dp)
             Txt(sazumi_name, Modifier.widthIn(max = 300.dp), 18, 800, sazumi_lines = 1)
-            Txt("Chats, contacts and photos", sazumi_size = 15, sazumi_color = Color(0xFF6B4A58), sazumi_align = TextAlign.Center)
+            Txt("Chats, contacts and photos", sazumi_size = 15, sazumi_color = sazumi_soft, sazumi_align = TextAlign.Center)
         }
         Txt("Backup password", Modifier.padding(top = 24.dp), sazumi_weight = 700)
         Field(

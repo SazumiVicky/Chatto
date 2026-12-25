@@ -41,6 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -80,8 +82,8 @@ fun ChatsScreen(sazumi_nav: Nav) {
 
     Column(Modifier.fillMaxSize().background(sazumi_paper)) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 28.dp, 28.dp)).background(sazumi_peach)
-                .statusBarsPadding().padding(20.dp, 20.dp, 20.dp, 16.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 30.dp, 30.dp)).sea()
+                .statusBarsPadding().padding(20.dp, 16.dp, 20.dp, 20.dp),
         ) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Txt("Chatto", sazumi_size = 30, sazumi_weight = 800, sazumi_spacing = -.04f)
@@ -157,25 +159,20 @@ fun ChatsScreen(sazumi_nav: Nav) {
 }
 
 @Composable
-fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Column(Modifier.fillMaxWidth().background(sazumi_paper)) {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
-    Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp, 16.dp, 10.dp),
-        Arrangement.SpaceEvenly,
-        Alignment.CenterVertically,
-    ) {
-        Tab(Icons.sazumi_chats, "Chats", sazumi_tab == "chats") { sazumi_nav.home() }
-        Row(
-            Modifier.tap { sazumi_nav.go("new") }.clip(RoundedCornerShape(28.dp)).background(sazumi_coral)
-                .heightIn(min = 56.dp).padding(horizontal = 22.dp),
-            Arrangement.spacedBy(8.dp),
-            Alignment.CenterVertically,
-        ) {
-            Glyph(Icons.sazumi_plus, 22.dp)
-            Txt("New chat", sazumi_weight = 800, sazumi_lines = 1)
-        }
-        Tab(Icons.sazumi_phone, "Calls", sazumi_tab == "calls") { sazumi_nav.go("calls") }
-    }
+fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Row(
+    Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 6.dp, 16.dp, 12.dp)
+        .shadow(14.dp, RoundedCornerShape(34.dp), ambientColor = sazumi_berry, spotColor = sazumi_berry)
+        .background(Color.White, RoundedCornerShape(34.dp)).padding(8.dp, 7.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    val sazumi_chats = sazumi_tab == "chats"
+    Tab(if (sazumi_chats) Icons.sazumi_chats else Icons.sazumi_chats_line, "Chats", sazumi_chats, Modifier.weight(1f)) { sazumi_nav.home() }
+    Box(
+        Modifier.size(56.dp).tap("New chat") { sazumi_nav.go("new") }
+            .background(Brush.linearGradient(listOf(Color(0xFF0A8DB0), Color(0xFF076A8A))), CircleShape),
+        Alignment.Center,
+    ) { Glyph(Icons.sazumi_plus, 26.dp, sazumi_color = Color.White) }
+    Tab(if (sazumi_chats) Icons.sazumi_phone else Icons.sazumi_phone_full, "Calls", !sazumi_chats, Modifier.weight(1f)) { sazumi_nav.go("calls") }
 }
 
 @Composable
@@ -183,16 +180,27 @@ private fun Tab(
     sazumi_icon: androidx.compose.ui.graphics.vector.ImageVector,
     sazumi_text: String,
     sazumi_on: Boolean,
+    sazumi_modifier: Modifier,
     sazumi_action: () -> Unit,
 ) = Column(
-    Modifier.tap(sazumi_role = Role.Tab, sazumi_state = if (sazumi_on) "Selected" else null, sazumi_action = sazumi_action)
-        .widthIn(min = 72.dp).heightIn(min = 54.dp),
+    sazumi_modifier.tap(sazumi_role = Role.Tab, sazumi_state = if (sazumi_on) "Selected" else null, sazumi_action = sazumi_action)
+        .heightIn(min = 54.dp),
     Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     Alignment.CenterHorizontally,
 ) {
-    val sazumi_ink = if (sazumi_on) sazumi_rose else sazumi_plum
-    Glyph(sazumi_icon, 26.dp, sazumi_color = sazumi_ink)
-    Txt(sazumi_text, sazumi_size = 13, sazumi_weight = 700, sazumi_color = sazumi_ink, sazumi_lines = 1)
+    val sazumi_ink = if (sazumi_on) sazumi_rose else sazumi_quiet
+    val sazumi_grow = remember { Animatable(0f) }
+    LaunchedEffect(sazumi_on) { if (sazumi_on) sazumi_grow.animateTo(1f, tween(380, easing = sazumi_spring)) }
+    Box(Modifier.size(60.dp, 31.dp), Alignment.Center) {
+        if (sazumi_on) {
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                scaleX = .5f + .5f * sazumi_grow.value
+                alpha = sazumi_grow.value.coerceIn(0f, 1f)
+            }.background(sazumi_peach, RoundedCornerShape(16.dp)))
+        }
+        Glyph(sazumi_icon, 23.dp, sazumi_color = sazumi_ink)
+    }
+    Txt(sazumi_text, sazumi_size = 12, sazumi_weight = if (sazumi_on) 800 else 600, sazumi_color = sazumi_ink, sazumi_lines = 1)
 }
 
 @Composable
@@ -307,6 +315,7 @@ private fun ChatLine(
             val sazumi_preview = Notifier.preview(sazumi_type, sazumi_row.sazumi_last_text.orEmpty(), sazumi_row.sazumi_last_seconds ?: 0)
                 .replace('\n', ' ')
             when {
+                sazumi_own && sazumi_type == "gone" -> "You deleted this message"
                 sazumi_own -> "You: ${if (sazumi_type in sazumi_media_types) sazumi_preview.replaceFirstChar { it.lowercase() } else sazumi_preview}"
                 sazumi_chat.sazumi_group && sazumi_type != "notice" && sazumi_type != "call" -> "${sazumi_row.sazumi_last_name.orEmpty().ifEmpty { "New person" }}: $sazumi_preview"
                 else -> sazumi_preview
@@ -332,7 +341,7 @@ private fun ChatLine(
         Column(Modifier.weight(1f)) {
             Txt(sazumi_row.sazumi_title, sazumi_size = 17, sazumi_weight = 700, sazumi_spacing = -.01f, sazumi_lines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (sazumi_own && !sazumi_typing) StatusMark(sazumi_row.sazumi_last_status ?: 0, 20, Color(0xFF8A7482))
+                if (sazumi_own && !sazumi_typing && sazumi_type != "gone") StatusMark(sazumi_row.sazumi_last_status ?: 0, 18, Color(0xFF6D8797))
                 Txt(
                     sazumi_words,
                     sazumi_weight = if (sazumi_unread > 0) 700 else 500,
@@ -361,8 +370,7 @@ fun StatusMark(sazumi_status: Int, sazumi_size: Int, sazumi_gray: Color) {
     val sazumi_label = listOf("Waiting", "Sent", "Delivered", "Seen")[sazumi_status.coerceIn(0, 3)]
     val sazumi_ink by animateColorAsState(
         when (sazumi_status) {
-            Status.sazumi_seen -> Color(0xFF1B5FC4)
-            Status.sazumi_delivered -> sazumi_berry
+            Status.sazumi_seen -> Color(0xFF006FE0)
             else -> sazumi_gray
         },
         tween(300), label = "status",

@@ -2,21 +2,30 @@ package com.sazumi.chatto
 
 import android.app.Application
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -106,7 +115,13 @@ class Updates(private val sazumi_app: Application) {
         }
     }
 
-    private fun download(sazumi_tag: String, sazumi_target: File) = open("$sazumi_releases/download/$sazumi_tag/Chatto.apk") { sazumi_connection ->
+    private fun download(sazumi_tag: String, sazumi_target: File) {
+        val sazumi_small = "Chatto-${Build.SUPPORTED_ABIS.first()}.apk"
+        val sazumi_name = if (open("$sazumi_releases/download/$sazumi_tag/$sazumi_small") { it.requestMethod = "HEAD"; it.responseCode } == 200) sazumi_small else "Chatto.apk"
+        load("$sazumi_releases/download/$sazumi_tag/$sazumi_name", sazumi_tag, sazumi_target)
+    }
+
+    private fun load(sazumi_link: String, sazumi_tag: String, sazumi_target: File) = open(sazumi_link) { sazumi_connection ->
         if (sazumi_connection.responseCode != 200) throw IOException("No file")
         val sazumi_total = sazumi_connection.contentLengthLong
         val sazumi_buffer = ByteArray(65_536)
@@ -138,27 +153,39 @@ fun UpdateCard(sazumi_modifier: Modifier = Modifier) {
     val sazumi_update by sazumi_engine.sazumi_updates.sazumi_found.collectAsStateWithLifecycle()
     val sazumi_shown = sazumi_update ?: return
     val sazumi_busy = sazumi_shown.sazumi_progress >= 0
-    Row(
-        sazumi_modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(sazumi_cream).padding(16.dp, 12.dp, 12.dp, 12.dp),
-        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    val sazumi_version = sazumi_shown.sazumi_tag.substringBefore('-').removePrefix("v")
+    val sazumi_done = animateFloatAsState(sazumi_shown.sazumi_progress.coerceAtLeast(0) / 100f, tween(300), label = "progress")
+    Column(
+        sazumi_modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).sea().padding(14.dp),
+        Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Txt("Update available", sazumi_weight = 800)
-            Txt(
-                sazumi_shown.sazumi_problem.ifEmpty { "Your chats stay on this phone." },
-                sazumi_size = 14, sazumi_color = if (sazumi_shown.sazumi_problem.isEmpty()) sazumi_soft else sazumi_wine,
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).background(Color.White, CircleShape), Alignment.Center) {
+                Glyph(Icons.sazumi_down, 24.dp, sazumi_color = sazumi_berry)
+            }
+            Column(Modifier.weight(1f)) {
+                Txt("Chatto $sazumi_version is ready", sazumi_weight = 800)
+                Txt(
+                    sazumi_shown.sazumi_problem.ifEmpty {
+                        if (sazumi_busy) "Downloading, ${sazumi_shown.sazumi_progress}%" else "Your chats stay on this phone."
+                    },
+                    sazumi_size = 14, sazumi_color = if (sazumi_shown.sazumi_problem.isEmpty()) sazumi_soft else sazumi_wine,
+                )
+            }
+            if (!sazumi_busy) {
+                Box(
+                    Modifier.tap { sazumi_engine.act { sazumi_engine.sazumi_updates.install() } }
+                        .clip(RoundedCornerShape(24.dp)).background(sazumi_berry).heightIn(min = 48.dp).padding(horizontal = 18.dp),
+                    Alignment.Center,
+                ) {
+                    Txt(if (sazumi_shown.sazumi_problem.isEmpty()) "Update" else "Retry", sazumi_weight = 800, sazumi_color = Color.White, sazumi_lines = 1)
+                }
+            }
         }
-        Box(
-            Modifier.tap(sazumi_enabled = !sazumi_busy) { sazumi_engine.act { sazumi_engine.sazumi_updates.install() } }
-                .clip(RoundedCornerShape(24.dp)).background(if (sazumi_busy) sazumi_idle else sazumi_berry)
-                .heightIn(min = 48.dp).padding(horizontal = 18.dp),
-            Alignment.Center,
-        ) {
-            Txt(
-                if (sazumi_busy) "${sazumi_shown.sazumi_progress}%" else "Update",
-                sazumi_weight = 800, sazumi_color = if (sazumi_busy) sazumi_soft else Color.White, sazumi_lines = 1,
-            )
+        if (sazumi_busy) {
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color.White).drawBehind {
+                drawRoundRect(sazumi_berry, size = Size(size.width * sazumi_done.value, size.height), cornerRadius = CornerRadius(size.height / 2))
+            })
         }
     }
 }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -94,6 +95,9 @@ class Engine(private val sazumi_app: Application) {
     private val sazumi_restart = MutableStateFlow(0)
     private val sazumi_typed = HashMap<String, Long>()
     private val sazumi_call_news = ArrayList<Pair<String, Payload>>()
+    private val sazumi_relay_lock = Mutex()
+    private var sazumi_relays = emptyList<RelayRow>()
+    private var sazumi_relays_at = 0L
     private var sazumi_friends_wait = 0L
     private val sazumi_pack_lock = Mutex()
     val sazumi_packing = MutableStateFlow<List<String>>(emptyList())
@@ -317,16 +321,21 @@ class Engine(private val sazumi_app: Application) {
     private suspend fun receive(): Unit = sazumi_in_lock.withLock {
         if (sazumi_stage.value != Stage.Home) return@withLock
         sazumi_server.fresh()
-        if (!ownsAccount()) return@withLock
+        val (sazumi_owned, sazumi_first) = coroutineScope {
+            val sazumi_check = async { ownsAccount() }
+            val sazumi_rows = async { sazumi_server.inbox(sazumi_me) }
+            sazumi_check.await() to sazumi_rows.await()
+        }
+        if (!sazumi_owned) return@withLock
         attempt { syncFriends() }
         val sazumi_news = ArrayList<Message>()
         try {
-            while (true) {
-                val sazumi_rows = sazumi_server.inbox(sazumi_me)
-                if (sazumi_rows.isEmpty()) break
+            var sazumi_rows = sazumi_first
+            while (sazumi_rows.isNotEmpty()) {
                 sazumi_rows.forEach { open(it)?.let(sazumi_news::add) }
                 takeCalls()
                 sazumi_server.finish(sazumi_rows.map { it.sazumi_id })
+                sazumi_rows = sazumi_server.inbox(sazumi_me)
             }
             sendReceipts()
             attempt { refresh(sazumi_dao.people().filter { it.sazumi_username.isEmpty() }.map { it.sazumi_id }) }
@@ -335,6 +344,7 @@ class Engine(private val sazumi_app: Application) {
         }
         sazumi_files.trySend(Unit)
         sazumi_out.trySend(Unit)
+        if (sazumi_calls.sazumi_now.value != null) return@withLock
         attempt { registerPush() }
         attempt { upkeep() }
     }
@@ -378,11 +388,17 @@ class Engine(private val sazumi_app: Application) {
         }
     }
 
-    suspend fun sendCall(sazumi_person: String, sazumi_id: String, sazumi_kind: String, sazumi_text: String = "") =
+    suspend fun sendCall(sazumi_person: String, sazumi_id: String, sazumi_kind: String, sazumi_text: String = "", sazumi_turn: Int = 0) =
         withContext(Dispatchers.IO) {
-            val sazumi_payload = Payload(newId(), "call", "", now(), sazumi_text, sazumi_target = sazumi_id, sazumi_kind = sazumi_kind)
-            tx { queue(sazumi_person, sazumi_payload, sazumi_kind != "offer") }
-            flush()
+            val sazumi_payload = Payload(
+                newId(), "call", "", now(), sazumi_text, sazumi_target = sazumi_id, sazumi_kind = sazumi_kind, sazumi_turn = sazumi_turn,
+            )
+            val sazumi_envelope = tx { queue(sazumi_person, sazumi_payload, sazumi_kind != "offer") }
+            val sazumi_sent = attempt {
+                sazumi_server.fresh()
+                sazumi_dao.outboxOf(sazumi_envelope)?.takeIf { it.sazumi_state == 0 }?.let { check(deliver(it)) }
+            }
+            if (!sazumi_sent) flush()
         }
 
     suspend fun logCall(sazumi_id: String, sazumi_person: String, sazumi_incoming: Boolean, sazumi_text: String, sazumi_seconds: Int): Unit =
@@ -405,13 +421,16 @@ class Engine(private val sazumi_app: Application) {
     fun look() = sazumi_in.trySend(Unit)
 
     suspend fun relay(): List<RelayRow> = withContext(Dispatchers.IO) {
-        try {
-            sazumi_server.fresh()
-            sazumi_server.relay()
-        } catch (sazumi_error: CancellationException) {
-            throw sazumi_error
-        } catch (sazumi_error: Exception) {
-            listOf(RelayRow(listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302")))
+        sazumi_relay_lock.withLock {
+            var sazumi_tries = 0
+            while (now() - sazumi_relays_at > 43_200_000 && sazumi_tries++ < 2) {
+                attempt {
+                    sazumi_server.fresh()
+                    sazumi_relays = sazumi_server.relay()
+                    if (sazumi_relays.isNotEmpty()) sazumi_relays_at = now()
+                }
+            }
+            sazumi_relays.ifEmpty { listOf(RelayRow(listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"))) }
         }
     }
 
@@ -439,6 +458,7 @@ class Engine(private val sazumi_app: Application) {
             "text", "story_reply", in sazumi_media_types -> return takeMessage(sazumi_sender, sazumi_payload)
             "love" -> takeLove(sazumi_sender, sazumi_payload)
             "opened" -> takeOpened(sazumi_sender, sazumi_payload)
+            "erase" -> takeErase(sazumi_sender, sazumi_payload)
             "receipt" -> takeReceipt(sazumi_sender, sazumi_payload)
             "story" -> takeStory(sazumi_sender, sazumi_payload)
             "story_view", "story_love" -> takeStoryView(sazumi_sender, sazumi_payload)
@@ -515,6 +535,18 @@ class Engine(private val sazumi_app: Application) {
             decodeInfo(sazumi_message.sazumi_file)?.let { sazumi_dao.addTrash(Trash(it.sazumi_path)) }
             sazumi_dao.finishOnce(sazumi_message.sazumi_id)
         }
+    }
+
+    private fun takeErase(sazumi_sender: String, sazumi_payload: Payload) {
+        val sazumi_message = sazumi_dao.message(sazumi_payload.sazumi_target)
+            ?.takeIf { it.sazumi_sender == sazumi_sender && it.sazumi_type != "notice" && it.sazumi_type != "call" } ?: return
+        if (sazumi_message.sazumi_status < Status.sazumi_seen) Notifier.clear(sazumi_app, sazumi_message.sazumi_chat)
+        erase(sazumi_message)
+    }
+
+    private fun erase(sazumi_message: Message) {
+        clean(sazumi_message)
+        sazumi_dao.eraseMessage(sazumi_message.sazumi_id)
     }
 
     private fun takeReceipt(sazumi_sender: String, sazumi_payload: Payload) {
@@ -655,11 +687,12 @@ class Engine(private val sazumi_app: Application) {
         sazumi_payload: Payload,
         sazumi_quiet: Boolean,
         sazumi_message: String = "",
-    ) {
-        if (sazumi_person == sazumi_me || sazumi_dao.person(sazumi_person)?.sazumi_blocked == true) return
+    ): String {
+        if (sazumi_person == sazumi_me || sazumi_dao.person(sazumi_person)?.sazumi_blocked == true) return ""
+        val sazumi_envelope = newId()
         sazumi_dao.addOutbox(
             Outbox(
-                sazumi_envelope = newId(),
+                sazumi_envelope = sazumi_envelope,
                 sazumi_recipient = sazumi_person,
                 sazumi_body = encode(sazumi_payload),
                 sazumi_quiet = sazumi_quiet,
@@ -668,6 +701,7 @@ class Engine(private val sazumi_app: Application) {
                 sazumi_at = now(),
             )
         )
+        return sazumi_envelope
     }
 
     private fun flush() {
@@ -990,6 +1024,11 @@ class Engine(private val sazumi_app: Application) {
     }
 
     private fun dropMessage(sazumi_message: Message) {
+        clean(sazumi_message)
+        sazumi_dao.dropMessage(sazumi_message.sazumi_id)
+    }
+
+    private fun clean(sazumi_message: Message) {
         decodeInfo(sazumi_message.sazumi_file)?.let {
             fileOf(it).delete()
             sazumi_dao.dropUpload(it.sazumi_path)
@@ -997,10 +1036,22 @@ class Engine(private val sazumi_app: Application) {
         sazumi_dao.dropOutboxOf(sazumi_message.sazumi_id)
         sazumi_dao.dropLoves(sazumi_message.sazumi_id)
         sazumi_dao.dropTicks(sazumi_message.sazumi_id)
-        sazumi_dao.dropMessage(sazumi_message.sazumi_id)
     }
 
     fun deleteMessage(sazumi_message: Message) = act { tx { dropMessage(sazumi_message) } }
+
+    fun deleteForAll(sazumi_message: Message) = act {
+        tx {
+            val sazumi_chat = sazumi_dao.chat(sazumi_message.sazumi_chat) ?: return@tx
+            if (sazumi_message.sazumi_sender != sazumi_me) return@tx
+            decodeInfo(sazumi_message.sazumi_file)?.let { sazumi_dao.addTrash(Trash(it.sazumi_path)) }
+            erase(sazumi_message)
+            recipients(sazumi_chat).forEach {
+                queue(it, Payload(newId(), "erase", wire(sazumi_chat.sazumi_id), now(), sazumi_target = sazumi_message.sazumi_id), true)
+            }
+        }
+        flush()
+    }
 
     fun clearChat(sazumi_chat: String) = act { tx { sazumi_dao.messagesOf(sazumi_chat).forEach(::dropMessage) } }
 
@@ -1282,6 +1333,7 @@ class Engine(private val sazumi_app: Application) {
         }
         delay(100)
         sazumi_inbox.subscribe()
+        launch { relay() }
         if (sazumi_visible) launch { sharePresence() }
         launch {
             while (true) {

@@ -54,6 +54,7 @@ data class CallNow(
     val sazumi_since: Long = 0,
     val sazumi_muted: Boolean = false,
     val sazumi_speaker: Boolean = false,
+    val sazumi_weak: Boolean = false,
     val sazumi_note: String = "",
 )
 
@@ -73,8 +74,11 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
     private var sazumi_line: CallLine? = null
     private var sazumi_work: Job? = null
     private var sazumi_lost: Job? = null
+    private var sazumi_renewal: Job? = null
     private var sazumi_tone: ToneGenerator? = null
     private var sazumi_offer = ""
+    private var sazumi_turn = 0
+    private val sazumi_early = ArrayList<String>()
 
     val sazumi_now = MutableStateFlow<CallNow?>(null)
     val sazumi_answering = MutableStateFlow("")
@@ -93,10 +97,11 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
                 ToneGenerator(AudioManager.STREAM_VOICE_CALL, 60).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) }
             }.getOrNull()
             work {
-                val sazumi_text = connect(sazumi_id).offer()
-                sazumi_engine.sendCall(sazumi_person, sazumi_id, "offer", sazumi_text)
-                repeat(15) {
-                    delay(3000)
+                val sazumi_open = connect(sazumi_id, sazumi_person)
+                sazumi_engine.sendCall(sazumi_person, sazumi_id, "offer", sazumi_open.offer(false))
+                sazumi_open.release()
+                repeat(30) {
+                    delay(1500)
                     sazumi_engine.look()
                 }
                 close("No answer", "No answer", true)
@@ -112,8 +117,9 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
             change { it.copy(sazumi_phase = CallPhase.Connecting) }
             begin()
             work {
-                val sazumi_text = connect(sazumi_call.sazumi_id).answer(sazumi_offer)
-                sazumi_engine.sendCall(sazumi_call.sazumi_person, sazumi_call.sazumi_id, "answer", sazumi_text)
+                val sazumi_open = connect(sazumi_call.sazumi_id, sazumi_call.sazumi_person)
+                sazumi_engine.sendCall(sazumi_call.sazumi_person, sazumi_call.sazumi_id, "answer", sazumi_open.answer(sazumi_offer))
+                sazumi_open.release()
                 awaitTalking()
             }
         }
@@ -170,6 +176,17 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
                         awaitTalking()
                     }
                 }
+                "ice" -> sazumi_line?.add(sazumi_payload.sazumi_text) ?: sazumi_early.add(sazumi_payload.sazumi_text)
+                "restart" -> if (sazumi_call.sazumi_incoming) {
+                    val sazumi_open = sazumi_line ?: return@launch
+                    sazumi_renewal?.cancel()
+                    sazumi_renewal = launch {
+                        val sazumi_text = sazumi_open.answer(sazumi_payload.sazumi_text)
+                        sazumi_engine.sendCall(sazumi_sender, sazumi_id, "restarted", sazumi_text, sazumi_payload.sazumi_turn)
+                        sazumi_open.release()
+                    }
+                }
+                "restarted" -> if (sazumi_payload.sazumi_turn == sazumi_turn) sazumi_line?.accept(sazumi_payload.sazumi_text)
                 "busy" -> close("Busy right now", "Busy", false)
                 "end" -> when (sazumi_call.sazumi_phase) {
                     CallPhase.Ringing -> close("Missed call", "Missed call", false)
@@ -185,9 +202,13 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
         sazumi_answering.value = ""
         val sazumi_call = CallNow(sazumi_id, sazumi_person, true, CallPhase.Ringing)
         sazumi_now.value = sazumi_call
+        sazumi_scope.launch { sazumi_engine.relay() }
         work {
             Notifier.ring(sazumi_app, sazumi_engine.personOf(sazumi_person), sazumi_id)
-            delay(50_000)
+            repeat(25) {
+                delay(2000)
+                sazumi_engine.look()
+            }
             close("Missed call", "Missed call", false)
         }
     }
@@ -205,18 +226,46 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
     }
 
     private suspend fun awaitTalking() {
-        delay(35_000)
+        repeat(27) {
+            if (active()?.sazumi_phase != CallPhase.Connecting) return
+            if (it == 6 || it == 16) renew()
+            sazumi_engine.look()
+            delay(1500)
+        }
         if (active()?.sazumi_phase == CallPhase.Connecting) close("Couldn’t connect", "Failed call", true)
     }
 
-    private suspend fun connect(sazumi_id: String): CallLine {
+    private suspend fun connect(sazumi_id: String, sazumi_person: String): CallLine {
         val sazumi_servers = sazumi_engine.relay()
-        val sazumi_new = CallLine(sazumi_app, sazumi_servers) { sazumi_state ->
+        val sazumi_new = CallLine(sazumi_app, sazumi_servers, { trickle(sazumi_id, sazumi_person) }) { sazumi_state ->
             sazumi_scope.launch { if (active()?.sazumi_id == sazumi_id) follow(sazumi_state) }
         }
         sazumi_line = sazumi_new
         sazumi_new.mute(active()?.sazumi_muted == true)
+        sazumi_early.forEach(sazumi_new::add)
+        sazumi_early.clear()
         return sazumi_new
+    }
+
+    private fun trickle(sazumi_id: String, sazumi_person: String) {
+        sazumi_scope.launch {
+            delay(200)
+            if (active()?.sazumi_id != sazumi_id) return@launch
+            val sazumi_text = sazumi_line?.drain().orEmpty()
+            if (sazumi_text.isNotEmpty()) sazumi_engine.sendCall(sazumi_person, sazumi_id, "ice", sazumi_text)
+        }
+    }
+
+    private fun renew() {
+        val sazumi_call = active()?.takeIf { !it.sazumi_incoming } ?: return
+        val sazumi_open = sazumi_line ?: return
+        val sazumi_mark = ++sazumi_turn
+        sazumi_renewal?.cancel()
+        sazumi_renewal = sazumi_scope.launch {
+            val sazumi_text = sazumi_open.offer(true)
+            sazumi_engine.sendCall(sazumi_call.sazumi_person, sazumi_call.sazumi_id, "restart", sazumi_text, sazumi_mark)
+            sazumi_open.release()
+        }
     }
 
     private fun follow(sazumi_state: PeerConnection.PeerConnectionState) {
@@ -224,19 +273,27 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
             PeerConnection.PeerConnectionState.CONNECTED -> {
                 sazumi_lost?.cancel()
                 change {
-                    if (it.sazumi_since > 0) it
-                    else it.copy(sazumi_phase = CallPhase.Talking, sazumi_since = SystemClock.elapsedRealtime())
+                    it.copy(
+                        sazumi_phase = CallPhase.Talking, sazumi_weak = false,
+                        sazumi_since = if (it.sazumi_since > 0) it.sazumi_since else SystemClock.elapsedRealtime(),
+                    )
                 }
             }
-            PeerConnection.PeerConnectionState.DISCONNECTED -> {
-                sazumi_lost?.cancel()
+            PeerConnection.PeerConnectionState.DISCONNECTED, PeerConnection.PeerConnectionState.FAILED -> {
+                if (active()?.sazumi_phase != CallPhase.Talking || sazumi_lost?.isActive == true) return
                 sazumi_lost = sazumi_scope.launch {
-                    delay(12_000)
+                    delay(1500)
+                    change { it.copy(sazumi_weak = true) }
+                    repeat(3) {
+                        renew()
+                        repeat(4) {
+                            sazumi_engine.look()
+                            delay(2000)
+                        }
+                    }
                     close("Connection lost", "Failed call", true)
                 }
             }
-            PeerConnection.PeerConnectionState.FAILED ->
-                if (active()?.sazumi_phase == CallPhase.Talking) close("Connection lost", "Failed call", true)
             else -> Unit
         }
     }
@@ -274,6 +331,8 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
         sazumi_now.value = sazumi_call.copy(sazumi_phase = CallPhase.Ended, sazumi_note = sazumi_note)
         sazumi_answering.value = ""
         sazumi_offer = ""
+        sazumi_early.clear()
+        sazumi_renewal?.cancel()
         Notifier.hush(sazumi_app)
         quiet()
         sazumi_line?.close()
@@ -304,9 +363,17 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
 private class CallLine(
     sazumi_context: Context,
     sazumi_relays: List<RelayRow>,
+    private val sazumi_found: () -> Unit,
     private val sazumi_change: (PeerConnection.PeerConnectionState) -> Unit,
 ) : PeerConnection.Observer {
-    private val sazumi_gathered = CompletableDeferred<Unit>()
+    @Volatile
+    private var sazumi_gathered = CompletableDeferred<Unit>()
+
+    @Volatile
+    private var sazumi_held = true
+    private var sazumi_known = false
+    private val sazumi_waiting = ArrayList<String>()
+    private val sazumi_paths = ArrayList<String>()
     private val sazumi_module: JavaAudioDeviceModule
     private val sazumi_factory: PeerConnectionFactory
     private val sazumi_peer: PeerConnection
@@ -323,33 +390,70 @@ private class CallLine(
         val sazumi_servers = sazumi_relays.map {
             PeerConnection.IceServer.builder(it.sazumi_urls).setUsername(it.sazumi_username).setPassword(it.sazumi_credential).createIceServer()
         }
-        sazumi_peer = sazumi_factory.createPeerConnection(PeerConnection.RTCConfiguration(sazumi_servers), this)
-            ?: throw IOException("No connection")
+        val sazumi_setup = PeerConnection.RTCConfiguration(sazumi_servers).apply {
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+        }
+        sazumi_peer = sazumi_factory.createPeerConnection(sazumi_setup, this) ?: throw IOException("No connection")
     }
 
     private val sazumi_source = sazumi_factory.createAudioSource(MediaConstraints())
     private val sazumi_track = sazumi_factory.createAudioTrack("voice", sazumi_source).also { sazumi_peer.addTrack(it, listOf("chatto")) }
 
-    suspend fun offer(): String {
-        val sazumi_made = describe { sazumi_peer.createOffer(it, MediaConstraints()) }
+    suspend fun offer(sazumi_again: Boolean): String {
+        val sazumi_wish = MediaConstraints()
+        if (sazumi_again) sazumi_wish.mandatory.add(MediaConstraints.KeyValuePair("IceRestart", "true"))
+        val sazumi_made = describe { sazumi_peer.createOffer(it, sazumi_wish) }
         return settle(sazumi_made)
     }
 
     suspend fun answer(sazumi_offer: String): String {
-        describe { sazumi_peer.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, sazumi_offer)) }
+        learn(SessionDescription.Type.OFFER, sazumi_offer)
         val sazumi_made = describe { sazumi_peer.createAnswer(it, MediaConstraints()) }
         return settle(sazumi_made)
     }
 
-    suspend fun accept(sazumi_answer: String) {
-        describe { sazumi_peer.setRemoteDescription(it, SessionDescription(SessionDescription.Type.ANSWER, sazumi_answer)) }
+    suspend fun accept(sazumi_answer: String) = learn(SessionDescription.Type.ANSWER, sazumi_answer)
+
+    private suspend fun learn(sazumi_type: SessionDescription.Type, sazumi_text: String) {
+        describe { sazumi_peer.setRemoteDescription(it, SessionDescription(sazumi_type, sazumi_text)) }
+        sazumi_known = true
+        sazumi_waiting.forEach(::add)
+        sazumi_waiting.clear()
     }
 
     private suspend fun settle(sazumi_made: SessionDescription?): String {
         if (sazumi_made == null) throw IOException("No description")
+        sazumi_held = true
+        val sazumi_ready = CompletableDeferred<Unit>()
+        sazumi_gathered = sazumi_ready
         describe { sazumi_peer.setLocalDescription(it, sazumi_made) }
-        withTimeoutOrNull(3000) { sazumi_gathered.await() }
+        withTimeoutOrNull(1500) { sazumi_ready.await() }
+        synchronized(sazumi_paths) { sazumi_paths.clear() }
         return sazumi_peer.localDescription.description
+    }
+
+    fun add(sazumi_text: String) {
+        if (!sazumi_known) {
+            sazumi_waiting += sazumi_text
+            return
+        }
+        sazumi_text.lines().forEach { sazumi_path ->
+            val sazumi_parts = sazumi_path.split(' ', limit = 3)
+            val sazumi_index = sazumi_parts.getOrNull(1)?.toIntOrNull()
+            if (sazumi_parts.size == 3 && sazumi_index != null) {
+                sazumi_peer.addIceCandidate(IceCandidate(sazumi_parts[0], sazumi_index, sazumi_parts[2]))
+            }
+        }
+    }
+
+    fun release() {
+        sazumi_held = false
+        sazumi_found()
+    }
+
+    fun drain(): String = if (sazumi_held) "" else synchronized(sazumi_paths) {
+        sazumi_paths.joinToString("\n").also { sazumi_paths.clear() }
     }
 
     private suspend fun describe(sazumi_start: (SdpObserver) -> Unit): SessionDescription? = suspendCancellableCoroutine { sazumi_wait ->
@@ -388,7 +492,13 @@ private class CallLine(
 
     override fun onIceConnectionReceivingChange(sazumi_on: Boolean) = Unit
 
-    override fun onIceCandidate(sazumi_candidate: IceCandidate) = Unit
+    override fun onIceCandidate(sazumi_candidate: IceCandidate) {
+        synchronized(sazumi_paths) {
+            sazumi_paths += "${sazumi_candidate.sdpMid} ${sazumi_candidate.sdpMLineIndex} ${sazumi_candidate.sdp}"
+        }
+        if (" typ relay" in sazumi_candidate.sdp) sazumi_gathered.complete(Unit)
+        if (!sazumi_held) sazumi_found()
+    }
 
     override fun onIceCandidatesRemoved(sazumi_candidates: Array<IceCandidate>) = Unit
 

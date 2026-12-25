@@ -91,10 +91,10 @@ private class Paint(val sazumi_name: String, val sazumi_fill: Color, val sazumi_
 
 private val sazumi_paints = listOf(
     Paint("Honey", Color(0xFFFFD98A), sazumi_plum),
-    Paint("Peach", Color(0xFFFFB59C), sazumi_plum),
-    Paint("Berry", sazumi_berry, Color.White),
+    Paint("Coral", Color(0xFFFFB59C), sazumi_plum),
+    Paint("Lagoon", sazumi_berry, Color.White),
     Paint("Sky", Color(0xFFBFE0F7), sazumi_plum),
-    Paint("Plum", sazumi_plum, Color.White),
+    Paint("Deep sea", sazumi_plum, Color.White),
 )
 
 private fun inkOf(sazumi_story: Story) =
@@ -131,7 +131,7 @@ private fun StoryPicture(sazumi_story: Story, sazumi_caption: Modifier, sazumi_t
             )
         } else if (sazumi_photo) {
             AsyncImage(sazumi_info, "Photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x403A1730)))
+            Box(Modifier.fillMaxSize().background(Color(0x400B2E45)))
             Box(sazumi_caption.fillMaxSize()) {
                 Txt(
                     sazumi_story.sazumi_text, Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp),
@@ -336,7 +336,7 @@ private fun FriendStory(
             Field(
                 sazumi_reply, if (sazumi_sent) "Reply sent" else "Reply to ${sazumi_person.sazumi_title}",
                 Modifier.weight(1f).onFocusChanged { sazumi_writing = it.isFocused }, "Reply to ${sazumi_person.sazumi_title}",
-                sazumi_radius = 28.dp, sazumi_fill = Color.White, sazumi_hint_color = Color(0xFF5E4354),
+                sazumi_radius = 28.dp, sazumi_fill = Color.White, sazumi_hint_color = sazumi_soft,
                 sazumi_keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 sazumi_actions = KeyboardActions { sazumi_send() },
             ) {

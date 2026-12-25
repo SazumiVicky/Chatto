@@ -315,13 +315,16 @@ class Server(sazumi_dao: ChattoDao) {
         val sazumi_token = sazumi_client.auth.currentSessionOrNull()?.accessToken ?: throw SignedOut()
         val sazumi_connection = URL("${BuildConfig.SAZUMI_SUPABASE_URL}/functions/v1/turn").openConnection() as HttpURLConnection
         try {
-            sazumi_connection.connectTimeout = 3000
-            sazumi_connection.readTimeout = 4000
+            sazumi_connection.connectTimeout = 4000
+            sazumi_connection.readTimeout = 6000
             sazumi_connection.setRequestProperty("Authorization", "Bearer $sazumi_token")
             sazumi_connection.setRequestProperty("apikey", BuildConfig.SAZUMI_SUPABASE_KEY)
             if (sazumi_connection.responseCode != 200) throw IOException("No relay")
             val sazumi_text = sazumi_connection.inputStream.use { it.readBytes().decodeToString() }
+            val sazumi_slow = Regex(":53(\\?|$)")
             return sazumi_json.decodeFromString(RelayReply.serializer(), sazumi_text).sazumi_servers
+                .map { sazumi_row -> sazumi_row.copy(sazumi_urls = sazumi_row.sazumi_urls.filterNot { it.contains(sazumi_slow) }) }
+                .filter { it.sazumi_urls.isNotEmpty() }
         } finally {
             sazumi_connection.disconnect()
         }

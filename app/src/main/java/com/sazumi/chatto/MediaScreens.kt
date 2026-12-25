@@ -60,7 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val sazumi_night = Color(0xFF1F0F1B)
+private val sazumi_night = Color(0xFF061A28)
 private val sazumi_mist = Color(0x33FFFFFF)
 
 @Composable
@@ -82,7 +82,7 @@ fun MediaPreview(sazumi_uri: Uri, sazumi_close: () -> Unit, sazumi_send: (Boolea
         }
         Txt(
             if (sazumi_once) "It can be opened one time, then it’s gone." else " ",
-            Modifier.fillMaxWidth().padding(20.dp, 12.dp, 20.dp, 0.dp), 14, 600, Color(0xFFE9D8E2), sazumi_align = TextAlign.Center,
+            Modifier.fillMaxWidth().padding(20.dp, 12.dp, 20.dp, 0.dp), 14, 600, Color(0xFFD3E6EF), sazumi_align = TextAlign.Center,
         )
         Row(Modifier.fillMaxWidth().padding(20.dp, 12.dp, 20.dp, 18.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Row(
@@ -165,7 +165,7 @@ fun OnceViewer(sazumi_message: Message, sazumi_close: () -> Unit) {
         }
         Txt(
             "It disappears when you close it.",
-            Modifier.fillMaxWidth().padding(20.dp, 14.dp, 20.dp, 18.dp), 14, 600, Color(0xFFE9D8E2), sazumi_align = TextAlign.Center,
+            Modifier.fillMaxWidth().padding(20.dp, 14.dp, 20.dp, 18.dp), 14, 600, Color(0xFFD3E6EF), sazumi_align = TextAlign.Center,
         )
     }
 }
@@ -254,6 +254,6 @@ private fun Movie(sazumi_open: (MediaPlayer) -> Unit, sazumi_modifier: Modifier)
 }
 
 @Composable
-fun PlayDisc() = Box(Modifier.size(58.dp).background(Color(0x993A1730), CircleShape), Alignment.Center) {
+fun PlayDisc() = Box(Modifier.size(58.dp).background(Color(0x990B2E45), CircleShape), Alignment.Center) {
     Glyph(Icons.sazumi_play, 28.dp, sazumi_color = Color.White)
 }

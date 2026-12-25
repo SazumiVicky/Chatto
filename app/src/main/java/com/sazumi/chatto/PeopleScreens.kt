@@ -5,7 +5,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,9 +40,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -60,6 +66,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
 import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.BitMatrix
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
@@ -120,7 +127,7 @@ fun NewChatScreen(sazumi_nav: Nav) {
             val sazumi_known = sazumi_people.firstOrNull { it.sazumi_id == sazumi_row.sazumi_id }
             Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(sazumi_cream, RoundedCornerShape(28.dp)).padding(18.dp)) {
                 PersonLine(Person(sazumi_row.sazumi_id, sazumi_row.sazumi_username, sazumi_row.sazumi_name, sazumi_row.sazumi_about, sazumi_row.sazumi_photo))
-                if (sazumi_row.sazumi_about.isNotEmpty()) Txt(sazumi_row.sazumi_about, Modifier.padding(bottom = 6.dp), 15, sazumi_color = Color(0xFF6B4A58))
+                if (sazumi_row.sazumi_about.isNotEmpty()) Txt(sazumi_row.sazumi_about, Modifier.padding(bottom = 6.dp), 15, sazumi_color = sazumi_soft)
                 MainButton(
                     if (sazumi_known?.sazumi_state == Person.sazumi_friend) "Open chat" else "Add friend",
                     Modifier.padding(top = 8.dp),
@@ -242,7 +249,7 @@ private fun FacePage(
     sazumi_content: @Composable ColumnScope.() -> Unit,
 ) = Column(Modifier.fillMaxSize().background(sazumi_paper).verticalScroll(rememberScrollState())) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 28.dp, 28.dp)).background(sazumi_peach)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 30.dp, 30.dp)).sea()
             .statusBarsPadding().padding(20.dp, 14.dp, 20.dp, 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -284,7 +291,7 @@ fun GroupScreen(sazumi_id: String, sazumi_nav: Nav) {
                 132.dp, 44, sazumi_hidden = sazumi_row.sazumi_state == Chat.sazumi_request,
             )
             Txt(sazumi_row.sazumi_name, Modifier.padding(top = 14.dp), 28, 800, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
-            Txt("Group, ${sazumi_row.sazumi_people.size} people", sazumi_weight = 700, sazumi_color = sazumi_wine)
+            Txt("Group, ${sazumi_row.sazumi_people.size} people", sazumi_weight = 700, sazumi_color = sazumi_soft)
         }) {
             if (sazumi_active && sazumi_row.sazumi_owner == sazumi_me) {
                 SoftButton("Edit, add or remove people", Modifier.padding(bottom = 16.dp), sazumi_plum) { sazumi_nav.go("groupedit:$sazumi_id") }
@@ -340,7 +347,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
         FacePage(sazumi_nav, {
             Avatar(sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 132.dp, 44, sazumi_hidden = sazumi_person.sazumi_state == Person.sazumi_asking)
             Txt(sazumi_person.sazumi_title, Modifier.padding(top = 14.dp), 28, 800, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
-            if (sazumi_person.sazumi_username.isNotEmpty()) Txt("@${sazumi_person.sazumi_username}", sazumi_weight = 700, sazumi_color = sazumi_wine)
+            if (sazumi_person.sazumi_username.isNotEmpty()) Txt("@${sazumi_person.sazumi_username}", sazumi_weight = 700, sazumi_color = sazumi_soft)
             if (sazumi_person.sazumi_about.isNotEmpty()) Txt(sazumi_person.sazumi_about, Modifier.padding(top = 2.dp), sazumi_align = TextAlign.Center)
             if (sazumi_id in sazumi_online) Txt("Online", Modifier.padding(top = 4.dp), 14, 700, Color(0xFF14784F))
         }) {
@@ -421,6 +428,7 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_person = sazumi_people.firstOrNull { it.sazumi_id == sazumi_id }
     var sazumi_code by remember { mutableStateOf<Fingerprint?>(null) }
     var sazumi_note by remember { mutableStateOf("") }
+    var sazumi_match by remember { mutableStateOf(false) }
     val sazumi_shot = remember { File(sazumi_context.cacheDir, "scan/code.jpg") }
     val sazumi_target = remember { FileProvider.getUriForFile(sazumi_context, "com.sazumi.chatto.files", sazumi_shot) }
     LaunchedEffect(Unit) {
@@ -441,6 +449,7 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
                 sazumi_bitmap?.let(::readCode)
             }
             val sazumi_same = sazumi_bytes?.let { runCatching { sazumi_code?.scannableFingerprint?.compareTo(it) }.getOrNull() }
+            sazumi_match = sazumi_same == true
             sazumi_note = when (sazumi_same) {
                 true -> "The codes match. This chat is private between you two."
                 false -> "The codes are different. Don’t share anything private until you find out why."
@@ -460,39 +469,97 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
                     toText(sazumi_ready.scannableFingerprint.serialized), BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0),
                 )
             }
+            val sazumi_verified = sazumi_person?.sazumi_verified == true
             Column(
-                Modifier.padding(top = 22.dp).fillMaxWidth().background(sazumi_cream, RoundedCornerShape(28.dp)).padding(20.dp),
+                Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).sea().padding(18.dp, 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Canvas(
-                    Modifier.background(Color.White, RoundedCornerShape(20.dp)).padding(16.dp).size(180.dp)
-                        .semantics { contentDescription = "QR code of your security code" },
+                Row(
+                    Modifier.background(if (sazumi_verified) sazumi_safe else Color.White, RoundedCornerShape(18.dp)).padding(14.dp, 7.dp),
+                    Arrangement.spacedBy(7.dp), Alignment.CenterVertically,
                 ) {
-                    val sazumi_cell = size.width / sazumi_matrix.width
-                    for (sazumi_y in 0 until sazumi_matrix.height) for (sazumi_x in 0 until sazumi_matrix.width) {
-                        if (sazumi_matrix[sazumi_x, sazumi_y]) {
-                            drawRect(sazumi_plum, Offset(sazumi_x * sazumi_cell, sazumi_y * sazumi_cell), Size(sazumi_cell + .5f, sazumi_cell + .5f))
-                        }
-                    }
+                    val sazumi_ink = if (sazumi_verified) Color.White else sazumi_soft
+                    Glyph(if (sazumi_verified) Icons.sazumi_shield else Icons.sazumi_lock, 18.dp, sazumi_color = sazumi_ink)
+                    Txt(if (sazumi_verified) "Verified" else "Not verified yet", sazumi_size = 14, sazumi_weight = 700, sazumi_color = sazumi_ink)
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(
+                    Modifier.padding(top = 16.dp).widthIn(max = 264.dp).fillMaxWidth().aspectRatio(1f)
+                        .background(Color.White, RoundedCornerShape(28.dp)).padding(24.dp)
+                        .semantics { contentDescription = "QR code of your security code" }.qr(sazumi_matrix)
+                )
+                Txt(
+                    "You and ${sazumi_person?.sazumi_title ?: "your friend"}", Modifier.padding(top = 14.dp),
+                    sazumi_weight = 700, sazumi_align = TextAlign.Center,
+                )
+            }
+            Column(Modifier.padding(top = 14.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 sazumi_ready.displayableFingerprint.displayText.chunked(5).chunked(3).forEach { sazumi_groups ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        sazumi_groups.forEach { Txt(it, sazumi_size = 18, sazumi_weight = 700, sazumi_spacing = .04f) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        sazumi_groups.forEach {
+                            Box(Modifier.weight(1f).background(sazumi_field, RoundedCornerShape(16.dp)).padding(4.dp, 11.dp), Alignment.Center) {
+                                Txt(it, sazumi_size = 18, sazumi_weight = 700, sazumi_spacing = .06f, sazumi_align = TextAlign.Center)
+                            }
+                        }
                     }
                 }
             }
         }
-        if (sazumi_note.isNotEmpty()) Txt(sazumi_note, Modifier.padding(top = 14.dp), sazumi_weight = 700, sazumi_color = sazumi_wine)
+        if (sazumi_note.isNotEmpty()) {
+            Row(
+                Modifier.padding(top = 14.dp).fillMaxWidth()
+                    .background(if (sazumi_match) Color(0xFFD9F4EA) else Color(0xFFFCE6E8), RoundedCornerShape(20.dp)).padding(16.dp, 13.dp),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                val sazumi_ink = if (sazumi_match) Color(0xFF0B6248) else sazumi_wine
+                Glyph(if (sazumi_match) Icons.sazumi_shield else Icons.sazumi_close, 22.dp, sazumi_color = sazumi_ink)
+                Txt(sazumi_note, Modifier.weight(1f), 15, 700, sazumi_ink)
+            }
+        }
         Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
         if (sazumi_ready != null) {
-            SoftButton("Scan their code", Modifier.padding(top = 24.dp), sazumi_plum) {
+            MainButton("Scan their code", Modifier.padding(top = 24.dp)) {
                 sazumi_shot.parentFile?.mkdirs()
                 runCatching { sazumi_camera.launch(sazumi_target) }.onFailure { sazumi_note = "This phone has no camera app." }
             }
             Spacer(Modifier.height(8.dp))
             val sazumi_verified = sazumi_person?.sazumi_verified == true
-            MainButton(if (sazumi_verified) "Remove verification" else "Mark as verified") { sazumi_engine.verify(sazumi_id, !sazumi_verified) }
+            SoftButton(if (sazumi_verified) "Remove verification" else "The numbers match", sazumi_color = sazumi_plum) {
+                sazumi_note = ""
+                sazumi_engine.verify(sazumi_id, !sazumi_verified)
+            }
+        }
+    }
+}
+
+private val sazumi_safe = Color(0xFF0E7F5C)
+
+private fun Modifier.qr(sazumi_matrix: BitMatrix) = drawWithCache {
+    val sazumi_count = sazumi_matrix.width
+    val sazumi_cell = size.width / sazumi_count
+    val sazumi_dots = Path()
+    for (sazumi_y in 0 until sazumi_count) for (sazumi_x in 0 until sazumi_count) {
+        val sazumi_eye = (sazumi_x < 7 || sazumi_x >= sazumi_count - 7) && sazumi_y < 7 || sazumi_x < 7 && sazumi_y >= sazumi_count - 7
+        if (!sazumi_eye && sazumi_matrix[sazumi_x, sazumi_y]) {
+            sazumi_dots.addRoundRect(
+                RoundRect(
+                    Rect(Offset(sazumi_x * sazumi_cell, sazumi_y * sazumi_cell), Size(sazumi_cell, sazumi_cell)),
+                    CornerRadius(sazumi_cell * .3f),
+                )
+            )
+        }
+    }
+    onDrawBehind {
+        drawPath(sazumi_dots, sazumi_plum)
+        val sazumi_far = (sazumi_count - 7) * sazumi_cell
+        listOf(Offset.Zero, Offset(sazumi_far, 0f), Offset(0f, sazumi_far)).forEach { sazumi_corner ->
+            listOf(sazumi_plum, Color.White, sazumi_plum).forEachIndexed { sazumi_ring, sazumi_ink ->
+                val sazumi_inset = sazumi_ring * sazumi_cell
+                val sazumi_side = (7 - 2 * sazumi_ring) * sazumi_cell
+                drawRoundRect(
+                    sazumi_ink, sazumi_corner + Offset(sazumi_inset, sazumi_inset), Size(sazumi_side, sazumi_side),
+                    CornerRadius(sazumi_cell * (2f - .5f * sazumi_ring)),
+                )
+            }
         }
     }
 }

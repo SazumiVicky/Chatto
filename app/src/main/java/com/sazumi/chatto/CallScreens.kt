@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,10 +63,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
-private val sazumi_sunset = Color(0xFFFFB59C)
-private val sazumi_halo = Color(0xFFFFE3D4)
-private val sazumi_stop = Color(0xFFB3213F)
-private val sazumi_go = Color(0xFF14784F)
+private val sazumi_halo = Color(0xFFF1FCFE)
+private val sazumi_stop = Color(0xFFC22F45)
+private val sazumi_go = Color(0xFF0E7F5C)
 
 @Composable
 private fun rememberMicrophone(sazumi_action: () -> Unit): () -> Unit {
@@ -100,7 +100,7 @@ private fun talkTime(sazumi_call: CallNow): String {
         CallPhase.Ringing -> "Voice call"
         CallPhase.Calling -> "Calling…"
         CallPhase.Connecting -> "Connecting…"
-        CallPhase.Talking -> "${(sazumi_seconds / 60).toString().padStart(2, '0')}:${(sazumi_seconds % 60).toString().padStart(2, '0')}"
+        CallPhase.Talking -> if (sazumi_call.sazumi_weak) "Reconnecting…" else "${(sazumi_seconds / 60).toString().padStart(2, '0')}:${(sazumi_seconds % 60).toString().padStart(2, '0')}"
         CallPhase.Ended -> sazumi_call.sazumi_note
     }
 }
@@ -119,7 +119,7 @@ fun CallFrame(sazumi_content: @Composable () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             if (sazumi_shown != null && sazumi_small) {
                 Row(
-                    Modifier.fillMaxWidth().background(sazumi_sunset).statusBarsPadding().tap("Return to call") { sazumi_small = false }
+                    Modifier.fillMaxWidth().background(sazumi_coral).statusBarsPadding().tap("Return to call") { sazumi_small = false }
                         .heightIn(min = 48.dp).padding(horizontal = 20.dp),
                     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
                 ) {
@@ -152,8 +152,11 @@ private fun CallScreen(sazumi_call: CallNow, sazumi_person: Person, sazumi_shrin
         }
     }
     val sazumi_live = sazumi_call.sazumi_phase != CallPhase.Ended
+    val sazumi_drift = rememberInfiniteTransition(label = "sea").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing)), label = "sea",
+    )
     Column(
-        Modifier.fillMaxSize().background(sazumi_sunset).clickable(remember { MutableInteractionSource() }, null, onClick = {})
+        Modifier.fillMaxSize().clipToBounds().sea(sazumi_drift).clickable(remember { MutableInteractionSource() }, null, onClick = {})
             .safeDrawingPadding().padding(20.dp, 8.dp, 20.dp, 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -255,8 +258,8 @@ fun CallsScreen(sazumi_nav: Nav) {
     val sazumi_names = remember(sazumi_people) { sazumi_people.associateBy { it.sazumi_id } }
     Column(Modifier.fillMaxSize().background(sazumi_paper)) {
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 28.dp, 28.dp)).background(sazumi_peach)
-                .statusBarsPadding().padding(20.dp, 20.dp, 20.dp, 18.dp).heightIn(min = 48.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(0.dp, 0.dp, 30.dp, 30.dp)).sea()
+                .statusBarsPadding().padding(20.dp, 16.dp, 20.dp, 20.dp).heightIn(min = 48.dp),
             Alignment.CenterStart,
         ) { Txt("Calls", sazumi_size = 30, sazumi_weight = 800, sazumi_spacing = -.04f) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(20.dp, 10.dp)) {

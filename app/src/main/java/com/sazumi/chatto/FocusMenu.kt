@@ -72,7 +72,7 @@ fun FocusMenu(
             Box(Modifier.pop(sazumi_shift, sazumi_side, 0f)) { Choices(sazumi_choices) }
         },
         Modifier.fillMaxSize().graphicsLayer { clip = true }
-            .background(Color(0x2E3A1730))
+            .background(Color(0x330B2E45))
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close", onClick = sazumi_close),
     ) { sazumi_parts, sazumi_limits ->
         val sazumi_gap = 10.dp.roundToPx()

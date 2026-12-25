@@ -30,8 +30,14 @@ android {
         versionName = providers.gradleProperty("sazumi_version").get()
         buildConfigField("String", "SAZUMI_SUPABASE_URL", "\"$sazumi_supabase_url\"")
         buildConfigField("String", "SAZUMI_SUPABASE_KEY", "\"$sazumi_supabase_key\"")
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
         }
     }
 
@@ -72,7 +78,7 @@ android {
         }
         jniLibs {
             useLegacyPackaging = true
-            excludes += setOf("**/libsignal_jni_testing.so")
+            excludes += setOf("**/libsignal_jni_testing.so", "**/x86/*.so", "**/x86_64/*.so", "**/riscv64/*.so")
         }
     }
 
