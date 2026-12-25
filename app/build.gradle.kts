@@ -20,6 +20,7 @@ android {
             minorApiLevel = 2
         }
     }
+    ndkVersion = "28.0.13004108"
 
     defaultConfig {
         applicationId = "com.sazumi.chatto"
@@ -70,6 +71,7 @@ android {
             excludes += setOf("libsignal_jni*.dylib", "signal_jni*.dll", "libsignal_jni*.so", "META-INF/{AL2.0,LGPL2.1}")
         }
         jniLibs {
+            useLegacyPackaging = true
             excludes += setOf("**/libsignal_jni_testing.so")
         }
     }

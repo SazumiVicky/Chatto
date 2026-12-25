@@ -27,6 +27,9 @@ jobs:
           gradle-version: 9.9.4
           cache-provider: basic
 
+      - name: Install NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.0.13004108" > /dev/null
+
       - name: Download font
         run: |
           mkdir -p app/src/main/res/font
