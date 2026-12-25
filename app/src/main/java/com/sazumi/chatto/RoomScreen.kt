@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -237,7 +236,8 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                         Named(
                             sazumi_title, sazumi_chat?.sazumi_group == false && sazumi_person?.sazumi_official == true, 17, sazumi_line_height = 1.25f,
-                        ) { sazumi_ask = "official" }
+                            sazumi_badge_modifier = Modifier.pointerInput(Unit) { detectTapGestures(onTap = {}) }.padding(0.dp, 4.dp, 8.dp, 4.dp),
+                        )
                         val sazumi_note = when {
                             sazumi_now_typing != null && sazumi_chat?.sazumi_group == true ->
                                 "${sazumi_names[sazumi_now_typing.sazumi_person]?.sazumi_title ?: "Someone"} is ${sazumi_now_typing.sazumi_words}"
@@ -376,10 +376,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     })
                     add(Choice(Icons.sazumi_trash, "Clear chat") { sazumi_ask = "clear" })
                     if (sazumi_group && sazumi_chat?.sazumi_state == Chat.sazumi_left) {
-                        add(Choice(Icons.sazumi_leave, "Delete chat", true) {
-                            sazumi_engine.deleteChat(sazumi_id)
-                            sazumi_nav.back()
-                        })
+                        add(Choice(Icons.sazumi_leave, "Delete chat", true) { sazumi_ask = "delete" })
                     }
                     if (!sazumi_group) {
                         add(Choice(Icons.sazumi_block, if (sazumi_blocked) "Unblock" else "Block", true) {
@@ -434,7 +431,6 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                 if (sazumi_all) listOf(sazumi_every, sazumi_mine, Act("Cancel")) else listOf(Act("Cancel"), sazumi_mine),
             ) { sazumi_doomed = null }
         }
-        if (sazumi_ask == "official") OfficialNote { sazumi_ask = "" }
         if (sazumi_ask == "block") {
             Ask("Block $sazumi_title?", "They can’t send you messages or stories. They won’t be told.", "Block", sazumi_close = { sazumi_ask = "" }) {
                 sazumi_scope.launch {
@@ -450,10 +446,22 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
             }
         }
         if (sazumi_ask == "call") AskCall(sazumi_title, { sazumi_ask = "" }, sazumi_dial)
-        if (sazumi_ask == "clear") {
-            Ask("Clear this chat?", "All messages here are deleted from this phone. They can’t be brought back.", "Clear chat", sazumi_close = { sazumi_ask = "" }) {
+        if (sazumi_ask == "clear" || sazumi_ask == "delete") {
+            val sazumi_delete = sazumi_ask == "delete"
+            val sazumi_leaving = sazumi_delete && sazumi_chat?.sazumi_group == true && sazumi_chat?.sazumi_state != Chat.sazumi_left
+            Ask(
+                if (sazumi_delete) "Delete this chat?" else "Clear this chat?",
+                if (sazumi_leaving) "You’ll leave the group and permanently delete its messages from this phone."
+                else "This permanently removes all messages in this chat from your phone.",
+                if (sazumi_delete) "Delete chat" else "Clear chat",
+                sazumi_close = { sazumi_ask = "" },
+                sazumi_alignment = androidx.compose.ui.BiasAlignment(0f, .14f),
+            ) {
                 sazumi_player.stop()
-                sazumi_engine.clearChat(sazumi_id)
+                if (sazumi_delete) {
+                    sazumi_engine.deleteChat(sazumi_id)
+                    sazumi_nav.back()
+                } else sazumi_engine.clearChat(sazumi_id)
             }
         }
         if (sazumi_problem.isNotEmpty()) Ask(sazumi_problem, "", listOf(Act("OK"))) { sazumi_problem = "" }
@@ -624,7 +632,12 @@ private fun BubbleBody(
     val sazumi_photo = sazumi_message.sazumi_type == "photo" || sazumi_message.sazumi_type == "video"
     val sazumi_info = remember(sazumi_message.sazumi_file) { decodeInfo(sazumi_message.sazumi_file) }
     val sazumi_link = remember(sazumi_message.sazumi_link) { decodeLink(sazumi_message.sazumi_link) }
-    Column(sazumi_outer.then(if (sazumi_photo || sazumi_link != null) Modifier.widthIn(max = 270.dp) else Modifier).clip(sazumi_shape).background(sazumi_fill).then(sazumi_inner)) {
+    val sazumi_width = when {
+        sazumi_link != null -> Modifier.widthIn(max = 360.dp)
+        sazumi_photo -> Modifier.widthIn(max = 270.dp)
+        else -> Modifier
+    }
+    Column(sazumi_outer.then(sazumi_width).clip(sazumi_shape).background(sazumi_fill).then(sazumi_inner)) {
         if (sazumi_name.isNotEmpty()) Txt(sazumi_name, Modifier.padding(14.dp, 9.dp, 14.dp, if (sazumi_photo) 7.dp else 0.dp), 13, 700, sazumi_rose, sazumi_lines = 1)
         if (sazumi_quote != null) Quote(
             sazumi_quote, Modifier.padding(10.dp, 9.dp, 10.dp, if (sazumi_photo) 8.dp else 1.dp),
@@ -739,7 +752,7 @@ private fun LinkText(sazumi_text: String, sazumi_places: List<LinkPlace>, sazumi
         if (sazumi_lift == null) Modifier else Modifier.pointerInput(sazumi_text) {
             detectTapGestures(onLongPress = { sazumi_hold?.invoke() }) { sazumi_spot ->
                 val sazumi_at = sazumi_layout[0]?.getOffsetForPosition(sazumi_spot) ?: return@detectTapGestures
-                sazumi_places.firstOrNull { sazumi_at in it.sazumi_start..it.sazumi_end }?.let { runCatching { sazumi_web.openUri(it.sazumi_url) } }
+                sazumi_places.firstOrNull { sazumi_at in it.sazumi_start until it.sazumi_end }?.let { runCatching { sazumi_web.openUri(it.sazumi_url) } }
             }
         },
         styleOf(),
@@ -757,28 +770,31 @@ private fun LinkPanel(
     sazumi_lift: (() -> Unit)?,
 ) {
     val sazumi_web = LocalUriHandler.current
+    val sazumi_host = remember(sazumi_link.sazumi_url) { sazumi_link.sazumi_host }
     val sazumi_ratio = if (sazumi_message.sazumi_height > 0) sazumi_message.sazumi_width.toFloat() / sazumi_message.sazumi_height else 1f
     val sazumi_wide = sazumi_info != null && sazumi_message.sazumi_width >= 300 && sazumi_ratio >= 1.2f
     val sazumi_ready = sazumi_message.sazumi_local == 1
     Column(
-        Modifier.padding(4.dp, 4.dp, 4.dp, 0.dp).fillMaxWidth()
-            .tap("${sazumi_link.sazumi_title}, open ${sazumi_link.sazumi_host}", sazumi_lift != null, sazumi_hold = sazumi_lift) {
+        Modifier.padding(5.dp, 5.dp, 5.dp, 0.dp).fillMaxWidth()
+            .tap("${sazumi_link.sazumi_title}, open $sazumi_host", sazumi_lift != null, sazumi_hold = sazumi_lift) {
                 runCatching { sazumi_web.openUri(sazumi_link.sazumi_url) }
-            }.clip(RoundedCornerShape(14.dp)).background(sazumi_fill),
+            }.clip(RoundedCornerShape(12.dp)).background(sazumi_fill),
     ) {
-        if (sazumi_wide) Box(Modifier.fillMaxWidth().aspectRatio(sazumi_ratio.coerceAtMost(2f)).background(sazumi_line)) {
+        if (sazumi_wide) Box(Modifier.fillMaxWidth().aspectRatio(sazumi_ratio.coerceIn(1.6f, 2.1f)).background(sazumi_line)) {
             if (sazumi_ready) AsyncImage(sazumi_info, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (sazumi_info != null && !sazumi_wide) Box(Modifier.size(84.dp).background(sazumi_line)) {
-                if (sazumi_ready) AsyncImage(sazumi_info, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-            Column(Modifier.weight(1f).padding(11.dp, 8.dp), Arrangement.spacedBy(2.dp)) {
-                Txt(sazumi_link.sazumi_title, sazumi_size = 14, sazumi_weight = 700, sazumi_lines = 2)
-                if (sazumi_link.sazumi_text.isNotEmpty()) {
-                    Txt(sazumi_link.sazumi_text, sazumi_size = 13, sazumi_color = sazumi_faint, sazumi_lines = if (sazumi_wide) 2 else 1)
+        Row(Modifier.fillMaxWidth().padding(10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            if (sazumi_info != null && !sazumi_wide) {
+                Box(Modifier.fillMaxWidth(.29f).aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(sazumi_line)) {
+                    if (sazumi_ready) AsyncImage(sazumi_info, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
-                Txt(sazumi_link.sazumi_host, sazumi_size = 12, sazumi_weight = 600, sazumi_color = sazumi_faint, sazumi_lines = 1)
+            }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+                Txt(sazumi_link.sazumi_title, sazumi_size = 15, sazumi_weight = 700, sazumi_line_height = 1.26f, sazumi_lines = 2)
+                if (sazumi_link.sazumi_text.isNotBlank() && sazumi_link.sazumi_text != sazumi_link.sazumi_title) {
+                    Txt(sazumi_link.sazumi_text, sazumi_size = 13, sazumi_color = sazumi_faint, sazumi_lines = 2)
+                }
+                Txt(sazumi_host, sazumi_size = 12, sazumi_weight = 600, sazumi_color = sazumi_faint, sazumi_lines = 1)
             }
         }
     }
@@ -786,18 +802,18 @@ private fun LinkPanel(
 
 @Composable
 private fun LinkDraft(sazumi_card: LinkCard, sazumi_close: () -> Unit) = Row(
-    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).clip(RoundedCornerShape(14.dp)).background(Color.White),
+    Modifier.fillMaxWidth().padding(12.dp, 6.dp, 12.dp, 0.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+        .drawBehind { drawRect(sazumi_berry, size = Size(3.dp.toPx(), size.height)) }.padding(start = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    val sazumi_image = remember(sazumi_card) {
-        sazumi_card.sazumi_picture?.sazumi_bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+    sazumi_card.sazumi_picture?.let { sazumi_picture ->
+        AsyncImage(sazumi_picture.sazumi_bytes, null, Modifier.size(48.dp).clip(RoundedCornerShape(7.dp)), contentScale = ContentScale.Crop)
     }
-    if (sazumi_image != null) Image(sazumi_image, null, Modifier.size(60.dp), contentScale = ContentScale.Crop)
-    Column(Modifier.weight(1f).padding(12.dp, 8.dp, 4.dp, 8.dp)) {
-        Txt(sazumi_card.sazumi_link.sazumi_title, sazumi_size = 14, sazumi_weight = 700, sazumi_lines = 1)
-        Txt(sazumi_card.sazumi_link.sazumi_host, sazumi_size = 13, sazumi_color = sazumi_quiet, sazumi_lines = 1)
+    Column(Modifier.weight(1f).padding(9.dp, 8.dp, 2.dp, 8.dp), Arrangement.spacedBy(2.dp)) {
+        Txt(sazumi_card.sazumi_link.sazumi_title, sazumi_size = 14, sazumi_weight = 700, sazumi_lines = 2)
+        Txt(sazumi_card.sazumi_link.sazumi_host, sazumi_size = 12, sazumi_color = sazumi_quiet, sazumi_lines = 1)
     }
-    IconButton(Icons.sazumi_close, "Remove link preview", sazumi_size = 20.dp, sazumi_color = sazumi_quiet, sazumi_action = sazumi_close)
+    IconButton(Icons.sazumi_close, "Remove link preview", sazumi_size = 18.dp, sazumi_color = sazumi_quiet, sazumi_action = sazumi_close)
 }
 
 @Composable
@@ -965,10 +981,10 @@ private fun Composer(
     val sazumi_send_voice by rememberUpdatedState(sazumi_voice)
     var sazumi_draft by rememberSaveable { mutableStateOf("") }
     val sazumi_url = remember(sazumi_draft) { Links.find(sazumi_draft).firstOrNull()?.sazumi_url.orEmpty() }
-    var sazumi_skipped by rememberSaveable { mutableStateOf("") }
-    val sazumi_card by produceState<LinkCard?>(null, sazumi_url) {
+    var sazumi_skipped by rememberSaveable(sazumi_url) { mutableStateOf("") }
+    val sazumi_card by produceState<LinkCard?>(null, sazumi_url, sazumi_skipped) {
         value = null
-        if (sazumi_url.isNotEmpty()) {
+        if (sazumi_url.isNotEmpty() && sazumi_url != sazumi_skipped) {
             delay(500)
             value = sazumi_engine.preview(sazumi_url).await()
         }
@@ -1041,7 +1057,9 @@ private fun Composer(
     }
     LifecycleResumeEffect(Unit) { onPauseOrDispose { end(false) } }
 
-    if (sazumi_url != sazumi_skipped && !sazumi_recording) sazumi_card?.let { LinkDraft(it) { sazumi_skipped = sazumi_url } }
+    if (!sazumi_recording && sazumi_url != sazumi_skipped) {
+        sazumi_card?.takeIf { it.sazumi_link.sazumi_url == sazumi_url }?.let { LinkDraft(it) { sazumi_skipped = sazumi_url } }
+    }
     Row(
         Modifier.fillMaxWidth().padding(12.dp, 8.dp),
         Arrangement.spacedBy(8.dp), Alignment.Bottom,

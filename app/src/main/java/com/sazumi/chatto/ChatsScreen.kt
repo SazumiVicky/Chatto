@@ -240,11 +240,11 @@ private fun Tab(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolea
         sazumi_modifier.tap(
             sazumi_role = if (sazumi_on == null) Role.Button else Role.Tab,
             sazumi_state = if (sazumi_on == true) "Selected" else null, sazumi_action = sazumi_action,
-        ).padding(top = 12.dp, bottom = 10.dp),
-        Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally,
+        ).padding(top = 8.dp, bottom = 9.dp),
+        Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(64.dp, 34.dp).background(sazumi_fill, RoundedCornerShape(17.dp)), Alignment.Center) {
-            Glyph(sazumi_icon, 23.dp, sazumi_color = sazumi_ink)
+        Box(Modifier.widthIn(max = 92.dp).fillMaxWidth(.88f).height(42.dp).background(sazumi_fill, RoundedCornerShape(50)), Alignment.Center) {
+            Glyph(sazumi_icon, 24.dp, sazumi_color = sazumi_ink)
         }
         Txt(sazumi_text, sazumi_size = 12, sazumi_weight = if (sazumi_on == true) 700 else 600, sazumi_color = sazumi_ink, sazumi_lines = 1)
     }

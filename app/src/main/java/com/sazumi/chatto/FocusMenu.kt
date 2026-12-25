@@ -149,8 +149,12 @@ fun BoxScope.DropMenu(sazumi_choices: List<Choice>, sazumi_close: () -> Unit) {
         Modifier.matchParentSize().drawBehind { drawRect(sazumi_dim, alpha = sazumi_shift.value.coerceIn(0f, 1f)) }
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { sazumi_leave {} },
     )
-    Box(Modifier.matchParentSize().safeDrawingPadding().center().padding(8.dp, 6.dp), Alignment.TopEnd) {
-        Box(Modifier.pop(sazumi_shift, 1f, 0f).verticalScroll(rememberScrollState())) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.matchParentSize().safeDrawingPadding().center().padding(horizontal = 12.dp),
+        contentAlignment = Alignment.TopEnd,
+    ) {
+        val sazumi_gap = minOf(62.dp, maxHeight * .18f)
+        Box(Modifier.padding(top = sazumi_gap, bottom = 12.dp).pop(sazumi_shift, 1f, 0f).verticalScroll(rememberScrollState())) {
             Choices(sazumi_choices.map { sazumi_choice ->
                 Choice(sazumi_choice.sazumi_icon, sazumi_choice.sazumi_text, sazumi_choice.sazumi_danger) { sazumi_leave(sazumi_choice.sazumi_action) }
             })

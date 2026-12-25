@@ -85,7 +85,7 @@ fun ProfileScreen(sazumi_nav: Nav) {
                 Column(Modifier.weight(1f)) {
                     Named(
                         sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_official == true, 24, 800, 1.15f, -.03f, sazumi_lines = 3,
-                    ) { sazumi_ask = "official" }
+                    )
                     Txt("@${sazumi_profile?.sazumi_username.orEmpty()}", Modifier.padding(top = 3.dp), sazumi_weight = 600)
                     val sazumi_about = sazumi_profile?.sazumi_about.orEmpty()
                     if (sazumi_about.isNotEmpty()) Txt(sazumi_about, Modifier.padding(top = 3.dp))
@@ -141,7 +141,6 @@ fun ProfileScreen(sazumi_nav: Nav) {
                 ),
             ) { sazumi_ask = "" }
         }
-        if (sazumi_ask == "official") OfficialNote { sazumi_ask = "" }
         if (sazumi_ask == "delete") {
             Ask(
                 "Delete your account?",

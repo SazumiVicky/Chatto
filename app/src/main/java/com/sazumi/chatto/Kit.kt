@@ -263,6 +263,7 @@ object Icons {
     val sazumi_close = icon("M6 6l12 12M18 6L6 18")
     val sazumi_more = icon(circle(12f, 5f, 2f), circle(12f, 12f, 2f), circle(12f, 19f, 2f), sazumi_stroke = 0f, sazumi_filled = true)
     val sazumi_send = icon("M12 19V5M5.500 11.500L12 5L18.500 11.500", sazumi_stroke = 2.4f)
+    val sazumi_plane = icon("M21 3L14 21L10 14L3 10L21 3ZM10 14L21 3", sazumi_stroke = 2f)
     val sazumi_mic = icon("M12 3.500a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3z", "M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3")
     val sazumi_play = icon("M8 5L19 12L8 19Z", sazumi_stroke = 0f, sazumi_filled = true)
     val sazumi_pause = icon("M9 5v14M15 5v14")
@@ -618,13 +619,17 @@ fun SettingRow(
 internal val sazumi_dim = Color(0x66000000)
 
 @Composable
-fun BoxScope.Popup(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnScope.((() -> Unit) -> Unit) -> Unit) {
+fun BoxScope.Popup(
+    sazumi_close: () -> Unit,
+    sazumi_alignment: Alignment = Alignment.Center,
+    sazumi_content: @Composable ColumnScope.((() -> Unit) -> Unit) -> Unit,
+) {
     val (sazumi_shown, sazumi_leave) = rememberShown(sazumi_close)
     Box(
         Modifier.matchParentSize().graphicsLayer { alpha = sazumi_shown.value }.background(sazumi_dim)
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { sazumi_leave {} }
     )
-    Box(Modifier.matchParentSize().safeDrawingPadding().padding(24.dp, 16.dp), Alignment.Center) {
+    Box(Modifier.matchParentSize().safeDrawingPadding().padding(24.dp, 16.dp), sazumi_alignment) {
         Column(
             Modifier.widthIn(max = 336.dp).fillMaxWidth()
                 .graphicsLayer {
@@ -648,8 +653,9 @@ fun BoxScope.Ask(
     sazumi_text: String,
     sazumi_acts: List<Act>,
     sazumi_icon: ImageVector? = null,
+    sazumi_alignment: Alignment = Alignment.Center,
     sazumi_close: () -> Unit,
-) = Popup(sazumi_close) { sazumi_leave ->
+) = Popup(sazumi_close, sazumi_alignment) { sazumi_leave ->
     Row(Modifier.padding(horizontal = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         if (sazumi_icon != null) Image(sazumi_icon, null, Modifier.size(24.dp))
         Txt(sazumi_title, Modifier.weight(1f), 20, 700, sazumi_line_height = 1.25f)
@@ -685,14 +691,11 @@ fun BoxScope.Ask(
     sazumi_text: String,
     sazumi_yes: String,
     sazumi_close: () -> Unit,
+    sazumi_alignment: Alignment = Alignment.Center,
     sazumi_action: () -> Unit,
-) = Ask(sazumi_title, sazumi_text, listOf(Act("Cancel"), Act(sazumi_yes, true, sazumi_action)), sazumi_close = sazumi_close)
-
-@Composable
-fun BoxScope.OfficialNote(sazumi_close: () -> Unit) = Ask(
-    "Verified account",
-    "This account belongs to the Chatto team.",
-    listOf(Act("OK")), sazumi_badge, sazumi_close,
+) = Ask(
+    sazumi_title, sazumi_text, listOf(Act("Cancel"), Act(sazumi_yes, true, sazumi_action)),
+    sazumi_alignment = sazumi_alignment, sazumi_close = sazumi_close,
 )
 
 @Composable
@@ -705,15 +708,14 @@ fun Named(
     sazumi_spacing: Float = 0f,
     sazumi_align: TextAlign = TextAlign.Unspecified,
     sazumi_lines: Int = 1,
-    sazumi_open: (() -> Unit)? = null,
+    sazumi_badge_modifier: Modifier = Modifier,
 ) = Row(verticalAlignment = Alignment.CenterVertically) {
     Txt(
         sazumi_name, Modifier.weight(1f, false), sazumi_size, sazumi_weight, sazumi_plum,
         sazumi_line_height, sazumi_spacing, sazumi_align, sazumi_lines,
     )
     if (sazumi_official) Box(
-        if (sazumi_open == null) Modifier.padding(start = 3.dp).semantics { contentDescription = "Official account" }
-        else Modifier.tap("Official account", sazumi_action = sazumi_open).padding(3.dp, 4.dp, 8.dp, 4.dp),
+        sazumi_badge_modifier.padding(start = 3.dp).semantics { contentDescription = "Official account" },
     ) { Image(sazumi_badge, null, Modifier.size(with(LocalDensity.current) { (sazumi_size * .85f).sp.toDp() })) }
 }
 

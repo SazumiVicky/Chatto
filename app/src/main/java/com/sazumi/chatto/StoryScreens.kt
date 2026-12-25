@@ -598,7 +598,7 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                 )
             }
             Row(
-                Modifier.center(340.dp).padding(8.dp, 6.dp, 8.dp, 2.dp),
+                Modifier.center(268.dp).padding(8.dp, 6.dp, 8.dp, 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -615,8 +615,8 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                             sazumi_nav.sazumi_story_photo = null
                         }, Alignment.Center,
                     ) {
-                        Box(Modifier.size(36.dp).border(2.dp, if (sazumi_on) sazumi_plum else Color.Transparent, CircleShape)
-                            .padding(5.dp).background(sazumi_option.sazumi_fill, CircleShape))
+                        Box(Modifier.size(38.dp).border(2.dp, if (sazumi_on) sazumi_plum else Color.Transparent, CircleShape)
+                            .padding(4.dp).background(sazumi_option.sazumi_fill, CircleShape))
                     }
                 }
             }
@@ -626,7 +626,7 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
                 Row(
-                    Modifier.weight(1.6f).heightIn(min = 52.dp).tap("Who can see it") { sazumi_choosing = true },
+                    Modifier.weight(1f).heightIn(min = 52.dp).tap("Who can see it") { sazumi_choosing = true },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f, false).padding(end = 6.dp)) {
@@ -635,16 +635,20 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                     }
                     Glyph(Icons.sazumi_next, 16.dp, sazumi_color = sazumi_quiet)
                 }
-                MainButton(
-                    if (sazumi_busy) "Sharing…" else "Share", Modifier.weight(1f),
-                    sazumi_ready = !sazumi_busy && (sazumi_photo || sazumi_text.isNotBlank()) && (sazumi_audience != 1 || sazumi_close_count > 0),
+                val sazumi_ready = !sazumi_busy && (sazumi_photo || sazumi_text.isNotBlank()) && (sazumi_audience != 1 || sazumi_close_count > 0)
+                Box(
+                    Modifier.size(52.dp).tap(if (sazumi_busy) "Sharing story" else "Share story", sazumi_ready) {
+                        sazumi_busy = true
+                        sazumi_scope.launch {
+                            runCatching { sazumi_engine.shareStory(sazumi_text.trim(), sazumi_color, sazumi_picture, sazumi_audience) }
+                                .onSuccess { sazumi_nav.home() }.onFailure { sazumi_problem = explain(it) }
+                            sazumi_busy = false
+                        }
+                    }.background(if (sazumi_ready || sazumi_busy) sazumi_plum else sazumi_idle, CircleShape),
+                    Alignment.Center,
                 ) {
-                    sazumi_busy = true
-                    sazumi_scope.launch {
-                        runCatching { sazumi_engine.shareStory(sazumi_text.trim(), sazumi_color, sazumi_picture, sazumi_audience) }
-                            .onSuccess { sazumi_nav.home() }.onFailure { sazumi_problem = explain(it) }
-                        sazumi_busy = false
-                    }
+                    Glyph(if (sazumi_busy) Icons.sazumi_clock else Icons.sazumi_plane, 24.dp,
+                        sazumi_color = if (sazumi_ready || sazumi_busy) Color.White else sazumi_soft)
                 }
             }
         }
