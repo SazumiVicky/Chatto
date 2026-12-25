@@ -322,16 +322,15 @@ fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
             }
         }
         val sazumi_note = if (sazumi_official) "An official username can’t be changed." else when (sazumi_check) {
-            "ok" -> "@$sazumi_username is yours"
-            "wait" -> "Checking…"
+            "ok" -> if (sazumi_username == sazumi_old?.sazumi_username) "Your current username" else "Username available"
             "taken" -> "That username is taken."
-            "rule" -> "Use 5 to 10 letters a–z, numbers or _."
+            "rule" -> "5–10 letters, numbers or _"
             "offline" -> "Can’t check right now. We’ll check when you save."
-            else -> "Friends type this exactly to find you."
+            else -> "5–10 letters, numbers or _"
         }
         Txt(
-            sazumi_note, Modifier.padding(top = 7.dp), 14, 600,
-            if (sazumi_official) sazumi_quiet else if (sazumi_check == "ok") sazumi_sure else if (sazumi_check == "taken" || sazumi_check == "rule") sazumi_wine else sazumi_quiet,
+            sazumi_note, Modifier.padding(top = 6.dp), 13, 500,
+            if (sazumi_check == "taken" || sazumi_check == "rule" && sazumi_username.any { it !in 'a'..'z' && it !in '0'..'9' && it != '_' }) sazumi_wine else sazumi_quiet,
         )
         Spacer(Modifier.padding(top = 15.dp))
         ProfileLabel("Bio", sazumi_bio_length, 50)

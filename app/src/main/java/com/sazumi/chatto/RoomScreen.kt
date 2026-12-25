@@ -315,7 +315,16 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
             Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)).sides().center()) {
                 when {
                     sazumi_chat == null -> Unit
-                    sazumi_chat?.sazumi_state == Chat.sazumi_request -> RequestBar(sazumi_title, sazumi_chat?.sazumi_group == true, {
+                    sazumi_chat?.sazumi_group == false && sazumi_person != null && !sazumi_person.sazumi_blocked &&
+                        (sazumi_person.sazumi_state == Person.sazumi_sent || sazumi_person.sazumi_state == Person.sazumi_known) -> {
+                        val sazumi_sent = sazumi_person.sazumi_state == Person.sazumi_sent
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Txt(if (sazumi_sent) "Friend request sent" else "Add as a friend to chat", Modifier.weight(1f), 15, 600, sazumi_soft)
+                            IconButton(if (sazumi_sent) Icons.sazumi_close else Icons.sazumi_add_person,
+                                if (sazumi_sent) "Cancel request" else "Add friend") { sazumi_ask = "friend" }
+                        }
+                    }
+                    sazumi_chat?.sazumi_state == Chat.sazumi_request || sazumi_chat?.sazumi_group == false && sazumi_person?.sazumi_state == Person.sazumi_asking -> RequestBar(sazumi_title, sazumi_chat?.sazumi_group == true, {
                         sazumi_engine.accept(sazumi_id)
                     }, {
                         sazumi_engine.deleteChat(sazumi_id)
@@ -431,6 +440,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                 if (sazumi_all) listOf(sazumi_every, sazumi_mine, Act("Cancel")) else listOf(Act("Cancel"), sazumi_mine),
             ) { sazumi_doomed = null }
         }
+        if (sazumi_ask == "friend" && sazumi_person != null) FriendPrompt(sazumi_person) { sazumi_ask = "" }
         if (sazumi_ask == "block") {
             Ask("Block $sazumi_title?", "They can’t send you messages or stories. They won’t be told.", "Block", sazumi_close = { sazumi_ask = "" }) {
                 sazumi_scope.launch {
@@ -503,7 +513,11 @@ private fun LockNote(sazumi_group: Boolean, sazumi_open: () -> Unit) = Box(Modif
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
         Glyph(Icons.sazumi_lock, 14.dp, sazumi_color = sazumi_quiet)
-        Txt("End-to-end encrypted." + if (sazumi_group) "" else " Tap to verify.", sazumi_size = 13, sazumi_weight = 600, sazumi_color = sazumi_quiet)
+        Txt(
+            if (sazumi_group) "Messages are end-to-end encrypted. Only group members can read them."
+            else "Messages in this chat are end-to-end encrypted. Tap to verify the security code.",
+            Modifier.weight(1f, false).padding(vertical = 8.dp), 13, 600, sazumi_quiet, sazumi_align = TextAlign.Center,
+        )
     }
 }
 
@@ -724,7 +738,8 @@ private fun BubbleBody(
                 }
             }
             else -> Column(
-                Modifier.padding(14.dp, if (sazumi_link != null) 7.dp else if (sazumi_quote != null) 5.dp else if (sazumi_name.isNotEmpty()) 2.dp else 9.dp, 14.dp, 7.dp),
+                (if (sazumi_link != null) Modifier.fillMaxWidth() else Modifier)
+                    .padding(14.dp, if (sazumi_link != null) 7.dp else if (sazumi_quote != null) 5.dp else if (sazumi_name.isNotEmpty()) 2.dp else 9.dp, 12.dp, 7.dp),
             ) {
                 val sazumi_places = remember(sazumi_message.sazumi_text) { Links.find(sazumi_message.sazumi_text) }
                 if (sazumi_places.isEmpty()) Txt(sazumi_message.sazumi_text) else LinkText(sazumi_message.sazumi_text, sazumi_places, sazumi_lift)

@@ -33,10 +33,23 @@ data class Person(
 ) {
     val sazumi_title get() = sazumi_name.ifEmpty { "New person" }
 
+    fun canInvite() = sazumi_state == sazumi_friend && !sazumi_blocked
+
+    fun requestResult(sazumi_kind: String, sazumi_target: String, sazumi_token: String?): Int {
+        if (sazumi_target.isEmpty() || sazumi_target != sazumi_token || sazumi_blocked) return sazumi_state
+        return when {
+            sazumi_kind == "accept" && sazumi_state == sazumi_sent -> sazumi_friend
+            sazumi_kind == "decline" && sazumi_state == sazumi_sent -> sazumi_known
+            sazumi_kind == "cancel" && sazumi_state == sazumi_asking -> sazumi_known
+            else -> sazumi_state
+        }
+    }
+
     companion object {
         const val sazumi_known = 0
         const val sazumi_asking = 1
         const val sazumi_friend = 2
+        const val sazumi_sent = 3
     }
 }
 
@@ -206,6 +219,9 @@ interface ChattoDao {
 
     @Query("SELECT * FROM Person ORDER BY sazumi_name COLLATE NOCASE")
     fun watchPeople(): Flow<List<Person>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM Message WHERE sazumi_chat=:sazumi_id AND sazumi_sender=:sazumi_id AND sazumi_type NOT IN ('notice','call'))")
+    fun receivedFrom(sazumi_id: String): Boolean
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun addPerson(sazumi_person: Person): Long

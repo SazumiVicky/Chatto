@@ -380,13 +380,25 @@ class Engine(private val sazumi_app: Application) {
             tx {
                 sazumi_rows.forEach { sazumi_row ->
                     sazumi_dao.addPerson(Person(sazumi_row.sazumi_friend, sazumi_close = sazumi_row.sazumi_close))
-                    openChat(sazumi_row.sazumi_friend)
+                    val sazumi_id = sazumi_row.sazumi_friend
+                    if (sazumi_dao.person(sazumi_id)?.sazumi_state == Person.sazumi_known) {
+                        confirmFriend(sazumi_id)
+                    }
                 }
                 sazumi_blocked.forEach { sazumi_row ->
                     sazumi_dao.addPerson(Person(sazumi_row.sazumi_target))
                     sazumi_dao.person(sazumi_row.sazumi_target)?.let { sazumi_dao.updatePerson(it.copy(sazumi_blocked = true)) }
                 }
             }
+        }
+        if (sazumi_dao.setting("friend_checks") == null) tx {
+            sazumi_dao.people().filter { it.sazumi_state == Person.sazumi_friend && !it.sazumi_blocked }.forEach {
+                val sazumi_id = it.sazumi_id
+                if (!sazumi_dao.receivedFrom(sazumi_id)) {
+                    put("check:$sazumi_id", friendEvent(sazumi_id, "check"))
+                }
+            }
+            put("friend_checks", "1")
         }
         val sazumi_mine = sazumi_dao.people().filter { it.sazumi_state == Person.sazumi_friend }
             .map { FriendRow(it.sazumi_id, it.sazumi_close) }.sortedBy { it.sazumi_friend }
@@ -476,6 +488,7 @@ class Engine(private val sazumi_app: Application) {
 
     private fun handle(sazumi_sender: String, sazumi_payload: Payload): Message? {
         when (sazumi_payload.sazumi_type) {
+            "friend" -> takeFriend(sazumi_sender, sazumi_payload)
             "text", "story_reply", in sazumi_media_types -> return takeMessage(sazumi_sender, sazumi_payload)
             "love" -> takeLove(sazumi_sender, sazumi_payload)
             "opened" -> takeOpened(sazumi_sender, sazumi_payload)
@@ -507,7 +520,7 @@ class Engine(private val sazumi_app: Application) {
             sazumi_dao.addPerson(Person(sazumi_sender))
             val sazumi_person = sazumi_dao.person(sazumi_sender)!!
             val sazumi_friend = sazumi_person.sazumi_state == Person.sazumi_friend
-            if (!sazumi_friend) sazumi_dao.updatePerson(sazumi_person.copy(sazumi_state = Person.sazumi_asking))
+            if (sazumi_person.sazumi_state == Person.sazumi_known) sazumi_dao.updatePerson(sazumi_person.copy(sazumi_state = Person.sazumi_asking))
             sazumi_dao.addChat(
                 Chat(sazumi_sender, sazumi_state = if (sazumi_friend) Chat.sazumi_active else Chat.sazumi_request, sazumi_at = now())
             )
@@ -946,6 +959,8 @@ class Engine(private val sazumi_app: Application) {
     private fun post(sazumi_chat_id: String, sazumi_payload: Payload) {
         tx {
             val sazumi_chat = sazumi_dao.chat(sazumi_chat_id) ?: return@tx
+            if (sazumi_chat.sazumi_state != Chat.sazumi_active) return@tx
+            if (!sazumi_chat.sazumi_group && sazumi_dao.person(sazumi_chat_id)?.sazumi_state != Person.sazumi_friend) return@tx
             sazumi_payload.sazumi_file?.let { sazumi_dao.addUpload(Upload(it.sazumi_path)) }
             sazumi_dao.addMessage(
                 Message(
@@ -1115,20 +1130,93 @@ class Engine(private val sazumi_app: Application) {
         tx { sazumi_dao.chat(sazumi_chat)?.let { sazumi_dao.updateChat(it.copy(sazumi_pinned = sazumi_on)) } }
     }
 
-    suspend fun addFriend(sazumi_row: PersonRow) = withContext(Dispatchers.IO) {
-        tx {
-            sazumi_dao.addPerson(Person(sazumi_row.sazumi_id))
-            val sazumi_person = sazumi_dao.person(sazumi_row.sazumi_id)!!
-            sazumi_dao.updatePerson(filled(sazumi_person, sazumi_row).copy(sazumi_state = Person.sazumi_friend))
-            openChat(sazumi_row.sazumi_id)
+    private fun friendEvent(sazumi_id: String, sazumi_kind: String, sazumi_target: String = ""): String {
+        val sazumi_event = Payload(newId(), "friend", "", now(), sazumi_kind = sazumi_kind, sazumi_target = sazumi_target)
+        queue(sazumi_id, sazumi_event, sazumi_kind != "request" && sazumi_kind != "accept")
+        return sazumi_event.sazumi_id
+    }
+
+    private fun takeFriend(sazumi_id: String, sazumi_event: Payload) {
+        if (sazumi_id == sazumi_me) return
+        val sazumi_person = sazumi_dao.person(sazumi_id) ?: Person(sazumi_id)
+        val sazumi_token = sazumi_dao.setting("request:$sazumi_id")
+        when (sazumi_event.sazumi_kind) {
+            "check" -> friendEvent(sazumi_id, if (sazumi_person.sazumi_state == Person.sazumi_friend) "mutual" else "unknown", sazumi_event.sazumi_id)
+            "unknown", "mutual" -> {
+                if (sazumi_dao.setting("check:$sazumi_id") != sazumi_event.sazumi_target) return
+                sazumi_dao.dropSetting("check:$sazumi_id")
+                if (sazumi_event.sazumi_kind == "unknown" && sazumi_person.sazumi_state == Person.sazumi_friend) {
+                    sazumi_dao.updatePerson(sazumi_person.copy(sazumi_state = Person.sazumi_known, sazumi_close = false))
+                }
+            }
+            "request" -> {
+                if (sazumi_person.sazumi_state == Person.sazumi_friend || sazumi_person.sazumi_state == Person.sazumi_sent) {
+                    friendEvent(sazumi_id, "accept", sazumi_event.sazumi_id)
+                    if (sazumi_person.sazumi_state == Person.sazumi_sent) confirmFriend(sazumi_id)
+                } else {
+                    sazumi_dao.addPerson(sazumi_person)
+                    sazumi_dao.updatePerson(sazumi_person.copy(sazumi_state = Person.sazumi_asking))
+                    put("request:$sazumi_id", sazumi_event.sazumi_id)
+                }
+            }
+            "accept", "cancel", "decline" -> {
+                val sazumi_result = sazumi_person.requestResult(sazumi_event.sazumi_kind, sazumi_event.sazumi_target, sazumi_token)
+                if (sazumi_result != sazumi_person.sazumi_state) {
+                    if (sazumi_result == Person.sazumi_friend) confirmFriend(sazumi_id) else clearRequest(sazumi_person)
+                }
+            }
         }
-        look()
+    }
+
+    fun requestFriend(sazumi_contact: Person) = act {
+        val sazumi_id = sazumi_contact.sazumi_id
+        if (sazumi_id == sazumi_me) return@act
+        tx {
+            sazumi_dao.addPerson(sazumi_contact)
+            val sazumi_person = sazumi_dao.person(sazumi_id) ?: return@tx
+            if (sazumi_person.sazumi_blocked || sazumi_person.sazumi_state != Person.sazumi_known) return@tx
+            put("request:$sazumi_id", friendEvent(sazumi_id, "request"))
+            sazumi_dao.updatePerson(sazumi_person.copy(sazumi_state = Person.sazumi_sent))
+        }
+        flush()
+    }
+
+    private fun clearRequest(sazumi_person: Person) {
+        sazumi_dao.dropSetting("request:${sazumi_person.sazumi_id}")
+        sazumi_dao.updatePerson(sazumi_person.copy(sazumi_state = Person.sazumi_known, sazumi_close = false))
+    }
+
+    private fun dismissRequest(sazumi_person: Person) {
+        val sazumi_id = sazumi_person.sazumi_id
+        val sazumi_request = sazumi_dao.setting("request:$sazumi_id")
+        if (sazumi_request != null) {
+            friendEvent(sazumi_id, if (sazumi_person.sazumi_state == Person.sazumi_sent) "cancel" else "decline", sazumi_request)
+        }
+        clearRequest(sazumi_person)
+    }
+
+    fun cancelRequest(sazumi_id: String, sazumi_state: Int) = act {
+        tx {
+            val sazumi_person = sazumi_dao.person(sazumi_id) ?: return@tx
+            if (sazumi_person.sazumi_state == sazumi_state && (sazumi_state == Person.sazumi_sent || sazumi_state == Person.sazumi_asking)) {
+                dismissRequest(sazumi_person)
+            }
+        }
+        flush()
     }
 
     suspend fun openWith(sazumi_person: String) = withContext(Dispatchers.IO) { tx { openChat(sazumi_person) } }
 
+    private fun confirmFriend(sazumi_id: String) {
+        val sazumi_person = sazumi_dao.person(sazumi_id) ?: return
+        sazumi_dao.dropSetting("request:$sazumi_id")
+        sazumi_dao.dropSetting("check:$sazumi_id")
+        sazumi_dao.updatePerson(sazumi_person.copy(sazumi_state = Person.sazumi_friend))
+        openChat(sazumi_id)
+    }
+
     private fun openChat(sazumi_person: String) {
-        sazumi_dao.person(sazumi_person)?.let { sazumi_dao.updatePerson(it.copy(sazumi_state = Person.sazumi_friend)) }
+        if (sazumi_dao.person(sazumi_person)?.sazumi_state != Person.sazumi_friend) return
         sazumi_dao.addChat(Chat(sazumi_person, sazumi_at = now()))
         sazumi_dao.chat(sazumi_person)?.takeIf { it.sazumi_state == Chat.sazumi_request }
             ?.let { sazumi_dao.updateChat(it.copy(sazumi_state = Chat.sazumi_active)) }
@@ -1136,9 +1224,17 @@ class Engine(private val sazumi_app: Application) {
 
     fun accept(sazumi_chat: String) = act {
         tx {
-            sazumi_dao.chat(sazumi_chat)?.let { sazumi_dao.updateChat(it.copy(sazumi_state = Chat.sazumi_active)) }
-            sazumi_dao.person(sazumi_chat)?.let { sazumi_dao.updatePerson(it.copy(sazumi_state = Person.sazumi_friend)) }
+            val sazumi_row = sazumi_dao.chat(sazumi_chat)
+            if (sazumi_row?.sazumi_group == true) {
+                if (sazumi_row.sazumi_state == Chat.sazumi_request) sazumi_dao.updateChat(sazumi_row.copy(sazumi_state = Chat.sazumi_active))
+            } else {
+                val sazumi_person = sazumi_dao.person(sazumi_chat) ?: return@tx
+                if (sazumi_person.sazumi_blocked || sazumi_person.sazumi_state != Person.sazumi_asking) return@tx
+                sazumi_dao.setting("request:$sazumi_chat")?.let { friendEvent(sazumi_chat, "accept", it) }
+                confirmFriend(sazumi_chat)
+            }
         }
+        flush()
         sazumi_files.trySend(Unit)
         look()
         seen(sazumi_chat)
@@ -1157,7 +1253,7 @@ class Engine(private val sazumi_app: Application) {
         sazumi_dao.dropChat(sazumi_chat)
         Notifier.forget(sazumi_app, listOf(sazumi_chat))
         sazumi_dao.person(sazumi_chat)?.takeIf { it.sazumi_state == Person.sazumi_asking }
-            ?.let { sazumi_dao.updatePerson(it.copy(sazumi_state = Person.sazumi_known)) }
+            ?.let { dismissRequest(it) }
     }
 
     suspend fun block(sazumi_person: String) = withContext(Dispatchers.IO) {
@@ -1165,6 +1261,7 @@ class Engine(private val sazumi_app: Application) {
         sazumi_server.block(sazumi_me, sazumi_person)
         tx {
             sazumi_dao.dropWaitingFor(sazumi_person)
+            sazumi_dao.person(sazumi_person)?.takeIf { it.sazumi_state == Person.sazumi_sent || it.sazumi_state == Person.sazumi_asking }?.let { clearRequest(it) }
             sazumi_dao.storiesOf(sazumi_person).forEach(::dropStory)
             if (sazumi_dao.chat(sazumi_person)?.sazumi_state == Chat.sazumi_request) dropChat(sazumi_person)
             sazumi_dao.person(sazumi_person)?.let { sazumi_dao.updatePerson(it.copy(sazumi_blocked = true)) }
@@ -1196,8 +1293,7 @@ class Engine(private val sazumi_app: Application) {
     suspend fun createGroup(sazumi_name: String, sazumi_picture: ByteArray?, sazumi_members: List<String>): String =
         withContext(Dispatchers.IO) {
             val sazumi_id = newId()
-            tx { sazumi_dao.addChat(Chat(sazumi_id, true, sazumi_owner = sazumi_me, sazumi_at = now())) }
-            updateGroup(sazumi_id, sazumi_name, sazumi_picture, listOf(sazumi_me) + sazumi_members)
+            updateGroup(sazumi_id, sazumi_name, sazumi_picture, listOf(sazumi_me) + sazumi_members, sazumi_create = true)
             sazumi_id
         }
 
@@ -1206,13 +1302,23 @@ class Engine(private val sazumi_app: Application) {
         sazumi_name: String,
         sazumi_picture: ByteArray?,
         sazumi_members: List<String>,
+        sazumi_create: Boolean = false,
     ): Unit = withContext(Dispatchers.IO) {
-        val sazumi_old = sazumi_dao.chat(sazumi_id) ?: return@withContext
-        if (sazumi_old.sazumi_owner != sazumi_me || sazumi_members.size > 50) return@withContext
+        val sazumi_old = if (sazumi_create) Chat(sazumi_id, true, sazumi_owner = sazumi_me, sazumi_at = now())
+            else checkNotNull(sazumi_dao.chat(sazumi_id))
+        check(sazumi_old.sazumi_group && sazumi_old.sazumi_owner == sazumi_me && sazumi_old.sazumi_state == Chat.sazumi_active)
+        check(sazumi_me in sazumi_members && sazumi_members.size <= 50 && sazumi_members.distinct().size == sazumi_members.size)
+        val sazumi_added = sazumi_members - sazumi_old.sazumi_people.toSet() - sazumi_me
         val sazumi_previous = decodeInfo(sazumi_old.sazumi_photo)
-        val sazumi_plain = sazumi_picture ?: sazumi_previous?.let { sazumi_info -> runCatching { plainOf(sazumi_info) }.getOrNull() }
-        val sazumi_info = sazumi_plain?.let { seal(it, "chat") }
+        val sazumi_plain = sazumi_picture ?: sazumi_previous?.let { plainOf(it) }
         tx {
+            if (sazumi_create) check(sazumi_dao.addChat(sazumi_old) >= 0)
+            else check(sazumi_dao.chat(sazumi_id) == sazumi_old)
+            for (sazumi_id_new in sazumi_added) {
+                val sazumi_person = sazumi_dao.person(sazumi_id_new)
+                check(sazumi_person?.canInvite() == true)
+            }
+            val sazumi_info = sazumi_plain?.let { seal(it, "chat") }
             changeMembers(
                 sazumi_old.copy(sazumi_name = sazumi_name, sazumi_photo = encodeInfo(sazumi_info), sazumi_photo_local = 1),
                 sazumi_members,

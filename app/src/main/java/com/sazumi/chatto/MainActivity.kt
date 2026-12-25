@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
-private val sazumi_tabs = setOf("chats", "calls")
+private val sazumi_tabs = setOf("chats", "stories", "calls")
 
 class Nav(private val sazumi_stack: SnapshotStateList<String>) {
     var sazumi_story_photo: ByteArray? = null
@@ -175,6 +175,7 @@ private fun Screen(sazumi_screen: String, sazumi_nav: Nav) {
     when (sazumi_screen.substringBefore(':')) {
         "chats" -> ChatsScreen(sazumi_nav)
         "calls" -> CallsScreen(sazumi_nav)
+        "stories" -> StoriesScreen(sazumi_nav)
         "room" -> RoomScreen(sazumi_id, sazumi_nav)
         "profile" -> ProfileScreen(sazumi_nav)
         "edit" -> EditScreen(sazumi_nav) { sazumi_nav.back() }

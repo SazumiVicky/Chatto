@@ -17,6 +17,7 @@ data class BackupPart(
     val sazumi_messages: List<Message> = emptyList(),
     val sazumi_loves: List<Love> = emptyList(),
     val sazumi_ticks: List<Tick> = emptyList(),
+    val sazumi_requests: Map<String, String> = emptyMap(),
 )
 
 object Backup {
@@ -33,7 +34,12 @@ object Backup {
     ) = seal(sazumi_stream, sazumi_password) { sazumi_out ->
         val sazumi_chats = sazumi_dao.chats()
         val sazumi_names = sazumi_chats.mapNotNullTo(HashSet()) { decodeInfo(it.sazumi_photo)?.sazumi_name }
-        writePart(sazumi_out, BackupPart(sazumi_me, sazumi_dao.people(), sazumi_chats))
+        val sazumi_people = sazumi_dao.people()
+        val sazumi_requests = sazumi_people.filter { it.sazumi_state == Person.sazumi_sent || it.sazumi_state == Person.sazumi_asking }
+            .mapNotNull { sazumi_person ->
+                sazumi_dao.setting("request:${sazumi_person.sazumi_id}")?.let { sazumi_person.sazumi_id to it }
+            }.toMap()
+        writePart(sazumi_out, BackupPart(sazumi_me, sazumi_people, sazumi_chats, sazumi_requests = sazumi_requests))
         var sazumi_skip = 0
         while (true) {
             val sazumi_messages = sazumi_dao.messagePage(500, sazumi_skip)
@@ -105,11 +111,17 @@ object Backup {
 
     fun merge(sazumi_dao: ChattoDao, sazumi_part: BackupPart, sazumi_waiting: (Message) -> Unit) {
         sazumi_part.sazumi_people.forEach { sazumi_person ->
+            val sazumi_current = sazumi_dao.person(sazumi_person.sazumi_id)
+            if (sazumi_current == null || sazumi_current.sazumi_state == Person.sazumi_known) {
+                sazumi_part.sazumi_requests[sazumi_person.sazumi_id]?.takeIf(::isUuid)?.let {
+                    sazumi_dao.putSetting(Setting("request:${sazumi_person.sazumi_id}", it))
+                }
+            }
             if (sazumi_dao.addPerson(sazumi_person.copy(sazumi_verified = false, sazumi_official = false)) < 0) {
                 sazumi_dao.person(sazumi_person.sazumi_id)?.let {
                     sazumi_dao.updatePerson(
                         it.copy(
-                            sazumi_state = maxOf(it.sazumi_state, sazumi_person.sazumi_state),
+                            sazumi_state = if (it.sazumi_state == Person.sazumi_known) sazumi_person.sazumi_state else it.sazumi_state,
                             sazumi_close = it.sazumi_close || sazumi_person.sazumi_close,
                         )
                     )

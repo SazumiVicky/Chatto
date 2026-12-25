@@ -254,6 +254,8 @@ object Icons {
     private const val sazumi_sheet = "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"
     val sazumi_search = icon(circle(11f, 11f, 6.5f), "M16 16l4.500 4.500")
     val sazumi_plus = icon("M12 5v14M5 12h14")
+    val sazumi_add_person = icon(circle(9f, 8f, 3.5f), "M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 10h6M19 7v6")
+    val sazumi_remove_person = icon(circle(9f, 8f, 3.5f), "M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 10h6")
     val sazumi_chats = icon("M7.500 4H16.500A4.500 4.500 0 0 1 21 8.500V12.500A4.500 4.500 0 0 1 16.500 17H12L7.500 20.500V17A4.500 4.500 0 0 1 3 12.500V8.500A4.500 4.500 0 0 1 7.500 4Z")
     val sazumi_person = icon(circle(12f, 8f, 4f), "M4 20.500C4.500 16.500 7.500 14.500 12 14.500S19.500 16.500 20 20.500")
     val sazumi_back = icon("M15 5l-7 7 7 7")
@@ -749,7 +751,7 @@ fun PersonLine(
     Arrangement.spacedBy(13.dp),
     Alignment.CenterVertically,
 ) {
-    Avatar(sazumi_person.sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 46.dp, 15)
+    Avatar(sazumi_person.sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 46.dp, 15, sazumi_hidden = sazumi_person.sazumi_state == Person.sazumi_asking)
     Column(Modifier.weight(1f)) {
         Named(sazumi_person.sazumi_title, sazumi_person.sazumi_official)
         if (sazumi_note.length > 1) Txt(sazumi_note, sazumi_size = 14, sazumi_color = sazumi_quiet, sazumi_lines = 1)

@@ -64,7 +64,30 @@ import kotlinx.coroutines.withContext
 import org.signal.libsignal.protocol.fingerprint.Fingerprint
 
 @Composable
-fun NewChatScreen(sazumi_nav: Nav) {
+fun androidx.compose.foundation.layout.BoxScope.FriendPrompt(sazumi_person: Person, sazumi_close: () -> Unit) {
+    val sazumi_engine = LocalEngine.current
+    val sazumi_name = sazumi_person.sazumi_title
+    when (sazumi_person.sazumi_state) {
+        Person.sazumi_sent -> Ask("Cancel request?", "Your request to $sazumi_name will be withdrawn.", "Cancel request", sazumi_close) {
+            sazumi_engine.cancelRequest(sazumi_person.sazumi_id, Person.sazumi_sent)
+        }
+        Person.sazumi_asking -> Ask(
+            "Friend request", "$sazumi_name wants to be your friend.",
+            listOf(Act("Decline", true) { sazumi_engine.cancelRequest(sazumi_person.sazumi_id, Person.sazumi_asking) },
+                Act("Accept") { sazumi_engine.accept(sazumi_person.sazumi_id) }),
+            sazumi_close = sazumi_close,
+        )
+        else -> Ask(
+            "Add $sazumi_name?", "They’ll appear in Friends once they accept.",
+            listOf(Act("Cancel"), Act("Send request") { sazumi_engine.requestFriend(sazumi_person) }),
+            sazumi_close = sazumi_close,
+        )
+    }
+}
+
+@Composable
+fun NewChatScreen(sazumi_nav: Nav) = Box(Modifier.fillMaxSize()) {
+    var sazumi_prompt by remember { mutableStateOf<Person?>(null) }
     val sazumi_engine = LocalEngine.current
     val sazumi_scope = rememberCoroutineScope()
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
@@ -79,9 +102,11 @@ fun NewChatScreen(sazumi_nav: Nav) {
         sazumi_busy = true
         sazumi_found = null
         sazumi_note = ""
+        val sazumi_query = sazumi_username
         sazumi_scope.launch {
             try {
-                val sazumi_row = sazumi_engine.find(sazumi_username)
+                val sazumi_row = sazumi_engine.find(sazumi_query)
+                if (sazumi_query != sazumi_username) return@launch
                 when {
                     sazumi_row == null -> sazumi_note = "No one has that username. Check the spelling."
                     sazumi_row.sazumi_id == sazumi_engine.sazumi_me -> sazumi_note = "That’s you."
@@ -90,9 +115,10 @@ fun NewChatScreen(sazumi_nav: Nav) {
             } catch (sazumi_error: CancellationException) {
                 throw sazumi_error
             } catch (sazumi_error: Exception) {
-                sazumi_note = explain(sazumi_error)
+                if (sazumi_query == sazumi_username) sazumi_note = explain(sazumi_error)
+            } finally {
+                sazumi_busy = false
             }
-            sazumi_busy = false
         }
     }
 
@@ -109,25 +135,25 @@ fun NewChatScreen(sazumi_nav: Nav) {
         }
         val sazumi_row = sazumi_found
         if (sazumi_row != null) {
-            val sazumi_known = sazumi_people.firstOrNull { it.sazumi_id == sazumi_row.sazumi_id }?.sazumi_state == Person.sazumi_friend
-            PersonLine(
-                Person(
-                    sazumi_row.sazumi_id, sazumi_row.sazumi_username, sazumi_row.sazumi_name, sazumi_row.sazumi_about, sazumi_row.sazumi_photo,
-                    sazumi_official = sazumi_row.sazumi_official,
-                ),
-                Modifier.padding(top = 6.dp),
-            ) {
-                Box(
-                    Modifier.tap(if (sazumi_known) "Open chat" else "Add friend") {
+            val sazumi_local = sazumi_people.firstOrNull { it.sazumi_id == sazumi_row.sazumi_id }
+            val sazumi_contact = (sazumi_local ?: Person(sazumi_row.sazumi_id)).copy(
+                sazumi_username = sazumi_row.sazumi_username, sazumi_name = sazumi_row.sazumi_name,
+                sazumi_photo = sazumi_row.sazumi_photo, sazumi_official = sazumi_row.sazumi_official,
+            )
+            PersonLine(sazumi_contact, Modifier.padding(top = 6.dp)) {
+                when {
+                    sazumi_contact.sazumi_blocked -> IconButton(Icons.sazumi_block, "Blocked") { sazumi_nav.go("person:${sazumi_contact.sazumi_id}") }
+                    sazumi_contact.sazumi_state == Person.sazumi_friend -> IconButton(Icons.sazumi_chats, "Open chat") {
                         sazumi_scope.launch {
-                            sazumi_engine.addFriend(sazumi_row)
-                            sazumi_nav.swap("room:${sazumi_row.sazumi_id}")
+                            sazumi_engine.openWith(sazumi_contact.sazumi_id)
+                            sazumi_nav.swap("room:${sazumi_contact.sazumi_id}")
                         }
-                    }.background(sazumi_plum, RoundedCornerShape(22.dp)).heightIn(min = 44.dp).padding(horizontal = 20.dp),
-                    Alignment.Center,
-                ) { Txt(if (sazumi_known) "Open" else "Add", sazumi_weight = 700, sazumi_color = Color.White) }
+                    }
+                    sazumi_contact.sazumi_state == Person.sazumi_sent -> IconButton(Icons.sazumi_close, "Cancel request", sazumi_color = sazumi_wine) { sazumi_prompt = sazumi_contact }
+                    sazumi_contact.sazumi_state == Person.sazumi_asking -> IconButton(Icons.sazumi_one, "Review request") { sazumi_prompt = sazumi_contact }
+                    else -> IconButton(Icons.sazumi_add_person, "Add friend") { sazumi_prompt = sazumi_contact }
+                }
             }
-            if (sazumi_row.sazumi_about.isNotEmpty()) Txt(sazumi_row.sazumi_about, Modifier.padding(start = 59.dp, bottom = 6.dp), 14, sazumi_color = sazumi_quiet)
         }
         if (sazumi_busy) Txt("Searching…", Modifier.padding(top = 12.dp), 14, 600, sazumi_quiet)
         if (sazumi_note.isNotEmpty()) Txt(sazumi_note, Modifier.padding(top = 12.dp), 14, 600, sazumi_wine)
@@ -149,6 +175,7 @@ fun NewChatScreen(sazumi_nav: Nav) {
             })
         }
     }
+    sazumi_prompt?.let { FriendPrompt(it) { sazumi_prompt = null } }
 }
 
 @Composable
@@ -182,7 +209,7 @@ fun GroupEditScreen(sazumi_id: String, sazumi_nav: Nav) {
     }
     val sazumi_members = sazumi_chat?.sazumi_people.orEmpty()
     val sazumi_options = sazumi_people.filter {
-        !it.sazumi_blocked && it.sazumi_state == Person.sazumi_friend || it.sazumi_id in sazumi_members
+        it.canInvite() || it.sazumi_id in sazumi_members
     }
 
     Page(if (sazumi_create) "New group" else "Edit group", { sazumi_nav.back() }) {
@@ -220,12 +247,18 @@ fun GroupEditScreen(sazumi_id: String, sazumi_nav: Nav) {
         ) {
             sazumi_busy = true
             sazumi_scope.launch {
-                if (sazumi_create) {
-                    val sazumi_new = sazumi_engine.createGroup(sazumi_name.trim(), sazumi_picture, sazumi_chosen)
-                    sazumi_nav.swap("room:$sazumi_new")
-                } else {
-                    sazumi_engine.updateGroup(sazumi_id, sazumi_name.trim(), sazumi_picture, listOf(sazumi_engine.sazumi_me) + sazumi_chosen)
-                    sazumi_nav.back()
+                try {
+                    if (sazumi_create) {
+                        val sazumi_new = sazumi_engine.createGroup(sazumi_name.trim(), sazumi_picture, sazumi_chosen)
+                        sazumi_nav.swap("room:$sazumi_new")
+                    } else {
+                        sazumi_engine.updateGroup(sazumi_id, sazumi_name.trim(), sazumi_picture, listOf(sazumi_engine.sazumi_me) + sazumi_chosen)
+                        sazumi_nav.back()
+                    }
+                } catch (sazumi_error: CancellationException) {
+                    throw sazumi_error
+                } catch (sazumi_error: Exception) {
+                    sazumi_problem = "Couldn’t save the group. Check that everyone you added is a friend."
                 }
                 sazumi_busy = false
             }
@@ -256,6 +289,10 @@ fun GroupScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
     val sazumi_profile by remember { sazumi_engine.watchProfile() }.collectAsStateWithLifecycle(null)
     var sazumi_leaving by remember { mutableStateOf(false) }
+    val sazumi_scope = rememberCoroutineScope()
+    var sazumi_remove by remember { mutableStateOf<Person?>(null) }
+    var sazumi_removing by remember { mutableStateOf(false) }
+    var sazumi_failed by remember { mutableStateOf(false) }
     val sazumi_row = sazumi_chat ?: return
     val sazumi_active = sazumi_row.sazumi_state == Chat.sazumi_active
     Box(Modifier.fillMaxSize()) {
@@ -275,7 +312,7 @@ fun GroupScreen(sazumi_id: String, sazumi_nav: Nav) {
                 ) { Glyph(Icons.sazumi_next, 19.dp, sazumi_color = sazumi_quiet) }
             }
             Card { sazumi_row.sazumi_people.forEach { sazumi_member ->
-                val sazumi_role = if (sazumi_member == sazumi_row.sazumi_owner) "Made this group" else null
+                val sazumi_role = if (sazumi_member == sazumi_row.sazumi_owner) "Owner" else null
                 if (sazumi_member == sazumi_me) {
                     PersonLine(
                         Person(sazumi_me, sazumi_profile?.sazumi_username.orEmpty(), "You", sazumi_photo = sazumi_profile?.sazumi_photo.orEmpty()),
@@ -283,11 +320,34 @@ fun GroupScreen(sazumi_id: String, sazumi_nav: Nav) {
                     )
                 } else {
                     val sazumi_person = sazumi_people.firstOrNull { it.sazumi_id == sazumi_member } ?: Person(sazumi_member)
-                    PersonLine(sazumi_person, Modifier.tap { sazumi_nav.go("person:$sazumi_member") }, sazumi_role ?: "@${sazumi_person.sazumi_username}")
+                    PersonLine(sazumi_person, Modifier.tap { sazumi_nav.go("person:$sazumi_member") }, sazumi_role ?: "@${sazumi_person.sazumi_username}") {
+                        if (sazumi_active && sazumi_row.sazumi_owner == sazumi_me && !sazumi_removing) {
+                            IconButton(Icons.sazumi_remove_person, "Remove ${sazumi_person.sazumi_title}", sazumi_color = sazumi_wine) {
+                                sazumi_remove = sazumi_person
+                            }
+                        }
+                    }
                 }
             } }
             if (sazumi_active) Card {
                 SettingRow({ sazumi_leaving = true }, sazumi_text = "Leave group", sazumi_color = sazumi_wine, sazumi_icon = Icons.sazumi_leave, sazumi_divider = false)
+            }
+        }
+        if (sazumi_failed) Ask("Couldn’t remove member", "Please try again.", listOf(Act("OK"))) { sazumi_failed = false }
+        sazumi_remove?.let { sazumi_target ->
+            Ask("Remove ${sazumi_target.sazumi_title}?", "They won’t receive new messages from this group.", "Remove", { sazumi_remove = null }) {
+                sazumi_removing = true
+                sazumi_scope.launch {
+                    try {
+                        sazumi_engine.updateGroup(sazumi_id, sazumi_row.sazumi_name, null, sazumi_row.sazumi_people - sazumi_target.sazumi_id)
+                    } catch (sazumi_error: CancellationException) {
+                        throw sazumi_error
+                    } catch (sazumi_error: Exception) {
+                        sazumi_failed = true
+                    } finally {
+                        sazumi_removing = false
+                    }
+                }
             }
         }
         if (sazumi_leaving) {
@@ -315,6 +375,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_list = sazumi_people ?: return
     val sazumi_person = sazumi_list.firstOrNull { it.sazumi_id == sazumi_id } ?: Person(sazumi_id)
     val sazumi_friend = sazumi_person.sazumi_state == Person.sazumi_friend
+    var sazumi_prompt by remember { mutableStateOf(false) }
 
     fun write() {
         sazumi_scope.launch {
@@ -350,7 +411,13 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
                     }
                 }
             } else if (!sazumi_person.sazumi_blocked) {
-                MainButton("Add friend") { write() }
+                val sazumi_sent = sazumi_person.sazumi_state == Person.sazumi_sent
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    IconButton(
+                        if (sazumi_sent) Icons.sazumi_close else Icons.sazumi_add_person,
+                        if (sazumi_sent) "Cancel request" else if (sazumi_person.sazumi_state == Person.sazumi_asking) "Review request" else "Add friend",
+                    ) { sazumi_prompt = true }
+                }
             }
             if (sazumi_person.sazumi_about.isNotEmpty()) Card {
                 Txt("About", Modifier.padding(top = 12.dp), 14, 600, sazumi_quiet)
@@ -371,6 +438,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
             }, sazumi_text = if (sazumi_person.sazumi_blocked) "Unblock" else "Block", sazumi_color = sazumi_wine, sazumi_icon = Icons.sazumi_block, sazumi_divider = false) }
             if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, sazumi_size = 14, sazumi_weight = 600, sazumi_color = sazumi_wine)
         }
+        if (sazumi_prompt) FriendPrompt(sazumi_person) { sazumi_prompt = false }
         if (sazumi_calling) AskCall(sazumi_person.sazumi_title, { sazumi_calling = false }, sazumi_dial)
         if (sazumi_asking) {
             Ask(

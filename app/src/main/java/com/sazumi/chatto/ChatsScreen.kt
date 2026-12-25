@@ -58,7 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
-private val sazumi_filters = listOf("All", "Unread", "Groups")
+private val sazumi_filters = listOf("All", "Unread", "Groups", "Received", "Sent")
 private val sazumi_blush = Color(0xFFFFF0E9)
 
 @Composable
@@ -87,6 +87,16 @@ fun ChatsScreen(sazumi_nav: Nav) {
     LaunchedEffect(sazumi_chats == null) { if (sazumi_chats != null) sazumi_fresh = false }
     val sazumi_stories by remember { sazumi_dao.watchStories(System.currentTimeMillis() - sazumi_day) }.collectAsStateWithLifecycle(emptyList())
     val sazumi_people by remember { sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
+    var sazumi_prompt by remember { mutableStateOf<Person?>(null) }
+    val sazumi_incoming = remember(sazumi_people) { sazumi_people.filter { it.sazumi_state == Person.sazumi_asking && !it.sazumi_blocked } }
+    val sazumi_outgoing = remember(sazumi_people) { sazumi_people.filter { it.sazumi_state == Person.sazumi_sent && !it.sazumi_blocked } }
+    val sazumi_requests = remember(sazumi_filter, sazumi_incoming, sazumi_outgoing, sazumi_search) {
+        when (sazumi_filter) {
+            3 -> sazumi_incoming
+            4 -> sazumi_outgoing
+            else -> emptyList()
+        }.filter { it.sazumi_title.contains(sazumi_search, true) || it.sazumi_username.contains(sazumi_search.removePrefix("@"), true) }
+    }
     val sazumi_friends = remember(sazumi_stories, sazumi_people) { orderStories(sazumi_stories, sazumi_people, sazumi_me) }
     val sazumi_rings = remember(sazumi_stories, sazumi_friends) {
         sazumi_friends.associate { sazumi_person ->
@@ -136,9 +146,22 @@ fun ChatsScreen(sazumi_nav: Nav) {
                 item("update") { UpdateCard(Modifier.center().padding(20.dp, 16.dp, 20.dp, 0.dp)) }
                 item("stories") { StoryRow(sazumi_nav, sazumi_profile, sazumi_stories, sazumi_friends) }
                 item("filters") {
-                    Filters(sazumi_filter) {
+                    Filters(sazumi_filter, sazumi_incoming.size, sazumi_outgoing.size) {
                         sazumi_fresh = true
                         sazumi_filter = it
+                    }
+                }
+                if (sazumi_filter >= 3) item("requests") {
+                    Txt(if (sazumi_filter == 3) "Friend requests" else "Sent requests", Modifier.center().padding(20.dp, 12.dp), 14, 700, sazumi_quiet)
+                }
+                itemsIndexed(sazumi_requests, { _, sazumi_person -> "request:${sazumi_person.sazumi_id}" }) { _, sazumi_person ->
+                    PersonLine(sazumi_person, Modifier.center().padding(horizontal = 20.dp).tap { sazumi_nav.go("person:${sazumi_person.sazumi_id}") }) {
+                        if (sazumi_filter == 3) {
+                            IconButton(Icons.sazumi_one, "Accept request", sazumi_color = sazumi_sure) { sazumi_engine.accept(sazumi_person.sazumi_id) }
+                        }
+                        IconButton(Icons.sazumi_close, if (sazumi_filter == 3) "Review request" else "Cancel request", sazumi_color = sazumi_wine) {
+                            sazumi_prompt = sazumi_person
+                        }
                     }
                 }
                 itemsIndexed(sazumi_list, { _, sazumi_row -> sazumi_row.sazumi_chat.sazumi_id }) { sazumi_index, sazumi_row ->
@@ -167,11 +190,13 @@ fun ChatsScreen(sazumi_nav: Nav) {
                         },
                     ) { sazumi_nav.go("room:$sazumi_id") }
                 }
-                if (sazumi_chats != null && sazumi_list.isEmpty()) {
+                if (sazumi_chats != null && sazumi_list.isEmpty() && sazumi_requests.isEmpty()) {
                     item("empty") {
                         Txt(
                             when {
-                                sazumi_search.isNotEmpty() -> "No chats match your search."
+                                sazumi_search.isNotEmpty() -> "No results."
+                                sazumi_filter == 3 -> "No new friend requests."
+                                sazumi_filter == 4 -> "No pending requests."
                                 sazumi_filter == 1 -> "You’re all caught up."
                                 sazumi_filter == 2 -> "No groups yet."
                                 else -> "No chats yet. Tap New chat to find a friend."
@@ -183,6 +208,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
             }
             BottomBar(sazumi_nav, "chats")
         }
+        sazumi_prompt?.let { FriendPrompt(it) { sazumi_prompt = null } }
         sazumi_held?.let { sazumi_holding ->
             val sazumi_row = sazumi_holding.sazumi_item
             val sazumi_id = sazumi_row.sazumi_chat.sazumi_id
@@ -227,7 +253,7 @@ fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Column(Modifier.fillMaxWidt
     Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
     Row(Modifier.navigationBarsPadding().sides().center(440.dp).padding(horizontal = 20.dp)) {
         Tab(Icons.sazumi_chats, "Chats", sazumi_tab == "chats", Modifier.weight(1f)) { sazumi_nav.home() }
-        Tab(Icons.sazumi_story, "Story", null, Modifier.weight(1f)) { sazumi_nav.go("addstory") }
+        Tab(Icons.sazumi_story, "Story", sazumi_tab == "stories", Modifier.weight(1f)) { sazumi_nav.go("stories") }
         Tab(Icons.sazumi_phone, "Calls", sazumi_tab == "calls", Modifier.weight(1f)) { sazumi_nav.go("calls") }
     }
 }
@@ -251,12 +277,13 @@ private fun Tab(sazumi_icon: ImageVector, sazumi_text: String, sazumi_on: Boolea
 }
 
 @Composable
-private fun Filters(sazumi_picked: Int, sazumi_pick: (Int) -> Unit) = LazyRow(
+private fun Filters(sazumi_picked: Int, sazumi_received: Int, sazumi_sent: Int, sazumi_pick: (Int) -> Unit) = LazyRow(
     Modifier.center(),
     contentPadding = PaddingValues(20.dp, 10.dp, 20.dp, 2.dp),
     horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     itemsIndexed(sazumi_filters) { sazumi_index, sazumi_name ->
+        val sazumi_count = when (sazumi_index) { 3 -> sazumi_received; 4 -> sazumi_sent; else -> 0 }
         val sazumi_on = sazumi_index == sazumi_picked
         val sazumi_fill by animateColorAsState(if (sazumi_on) sazumi_mine else sazumi_field, quick(), label = "chip")
         Box(
@@ -265,10 +292,81 @@ private fun Filters(sazumi_picked: Int, sazumi_pick: (Int) -> Unit) = LazyRow(
             Alignment.Center,
         ) {
             Txt(
-                sazumi_name, Modifier.background(sazumi_fill, RoundedCornerShape(18.dp)).padding(14.dp, 7.dp),
+                if (sazumi_count > 0) "$sazumi_name $sazumi_count" else sazumi_name,
+                Modifier.background(sazumi_fill, RoundedCornerShape(18.dp)).padding(12.dp, 7.dp),
                 sazumi_weight = 600, sazumi_color = if (sazumi_on) sazumi_plum else sazumi_quiet, sazumi_lines = 1,
             )
         }
+    }
+}
+
+@Composable
+fun StoriesScreen(sazumi_nav: Nav) {
+    val sazumi_engine = LocalEngine.current
+    val sazumi_me = sazumi_engine.sazumi_me
+    val sazumi_dao = sazumi_engine.sazumi_dao
+    val sazumi_profile by remember { sazumi_engine.watchProfile() }.collectAsStateWithLifecycle(null)
+    val sazumi_stories by remember { sazumi_dao.watchStories(System.currentTimeMillis() - sazumi_day) }.collectAsStateWithLifecycle(emptyList())
+    val sazumi_people by remember { sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
+    val sazumi_by_owner = remember(sazumi_stories) { sazumi_stories.groupBy { it.sazumi_owner } }
+    val sazumi_mine = sazumi_by_owner[sazumi_me]?.lastOrNull()
+    val sazumi_sections = remember(sazumi_stories, sazumi_people) {
+        orderStories(sazumi_stories, sazumi_people, sazumi_me).partition { sazumi_person ->
+            sazumi_by_owner[sazumi_person.sazumi_id].orEmpty().any { !it.sazumi_seen }
+        }
+    }
+    Column(Modifier.fillMaxSize().background(sazumi_paper)) {
+        Header("Story", null) {
+            IconButton(Icons.sazumi_plus, "New story") { sazumi_nav.go("addstory") }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().sides()) {
+            item("mine") {
+                Row(
+                    Modifier.center().tap { sazumi_nav.go(if (sazumi_mine == null) "addstory" else "mystory") }.padding(20.dp, 16.dp),
+                    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+                ) {
+                    Box {
+                        StoryRing(if (sazumi_mine == null) null else true, 56.dp) { sazumi_size ->
+                            Avatar(sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_photo.orEmpty(), sazumi_size, 17)
+                        }
+                        Box(Modifier.align(Alignment.BottomEnd).size(23.dp).background(sazumi_paper, CircleShape).padding(2.dp)
+                            .background(sazumi_berry, CircleShape).tap("Add story") { sazumi_nav.go("addstory") }, Alignment.Center) {
+                            Glyph(Icons.sazumi_plus, 14.dp, sazumi_color = Color.White)
+                        }
+                    }
+                    Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+                        Txt("My story", sazumi_size = 17, sazumi_weight = 700)
+                        Txt(if (sazumi_mine == null) "Tap to add a story" else shortOf(sazumi_mine.sazumi_at), sazumi_size = 14, sazumi_color = sazumi_quiet)
+                    }
+                    if (sazumi_mine != null) Glyph(Icons.sazumi_next, 18.dp, sazumi_color = sazumi_quiet)
+                }
+            }
+            listOf(sazumi_sections.first, sazumi_sections.second).forEachIndexed { sazumi_index, sazumi_section ->
+                if (sazumi_section.isNotEmpty()) item("section:$sazumi_index") {
+                    Txt(if (sazumi_index == 0) "Recent updates" else "Viewed updates", Modifier.center().padding(20.dp, 10.dp), 14, 700, sazumi_quiet)
+                }
+                itemsIndexed(sazumi_section, { _, sazumi_person -> sazumi_person.sazumi_id }) { _, sazumi_person ->
+                    Row(
+                        Modifier.center().tap { sazumi_nav.go("story:${sazumi_person.sazumi_id}") }.padding(20.dp, 9.dp),
+                        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+                    ) {
+                        StoryRing(sazumi_index == 0, 56.dp) { sazumi_size ->
+                            Avatar(sazumi_person.sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, sazumi_size, 16)
+                        }
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
+                            Named(sazumi_person.sazumi_title, sazumi_person.sazumi_official)
+                            sazumi_by_owner[sazumi_person.sazumi_id]?.lastOrNull()?.let {
+                                Txt(shortOf(it.sazumi_at), sazumi_size = 14, sazumi_color = sazumi_quiet)
+                            }
+                        }
+                    }
+                }
+            }
+            if (sazumi_sections.first.isEmpty() && sazumi_sections.second.isEmpty()) item("empty") {
+                Txt("No stories from friends yet.", Modifier.center().padding(24.dp, 36.dp), 15, sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center)
+            }
+        }
+        BottomBar(sazumi_nav, "stories")
     }
 }
 
