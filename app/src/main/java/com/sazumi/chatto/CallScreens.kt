@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,21 +39,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 private fun rememberMicrophone(sazumi_action: () -> Unit): () -> Unit {
@@ -225,12 +236,34 @@ fun CallsScreen(sazumi_nav: Nav) {
     var sazumi_target by remember { mutableStateOf(Person("")) }
     var sazumi_asking by remember { mutableStateOf(false) }
     val sazumi_dial = rememberCall(sazumi_target.sazumi_id)
-    Box(Modifier.fillMaxSize().background(sazumi_paper)) {
-        Column(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 20.dp, 16.dp).heightIn(min = 44.dp),
-                Alignment.CenterStart,
-            ) { Txt("Calls", sazumi_size = 26, sazumi_weight = 800, sazumi_spacing = -.03f) }
+    val sazumi_scope = rememberCoroutineScope()
+    var sazumi_clearing by remember { mutableStateOf(false) }
+    var sazumi_held by remember { mutableStateOf<Held<Message>?>(null) }
+    val sazumi_shift = remember { Animatable(0f) }
+    val sazumi_frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
+
+    fun release(sazumi_after: () -> Unit = {}) {
+        if (sazumi_shift.targetValue == 0f) return
+        sazumi_scope.launch {
+            sazumi_shift.animateTo(0f, quick())
+            sazumi_held = null
+            sazumi_after()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(sazumi_paper).onGloballyPositioned { sazumi_frame[0] = it }) {
+        Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
+            Row(
+                Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 12.dp, 16.dp).heightIn(min = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Txt("Calls", Modifier.weight(1f), 26, 800, sazumi_spacing = -.03f)
+                if (sazumi_calls?.isNotEmpty() == true) {
+                    Box(Modifier.tap { sazumi_clearing = true }.heightIn(min = 44.dp).padding(horizontal = 8.dp), Alignment.Center) {
+                        Txt("Clear all", sazumi_weight = 700)
+                    }
+                }
+            }
             LazyColumn(Modifier.weight(1f).fillMaxWidth().sides(), contentPadding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
                 listOf("Today" to sazumi_parts.first, "Earlier" to sazumi_parts.second).forEach { (sazumi_name, sazumi_list) ->
                     if (sazumi_list.isNotEmpty()) item(sazumi_name) {
@@ -238,10 +271,22 @@ fun CallsScreen(sazumi_nav: Nav) {
                     }
                     items(sazumi_list, { it.sazumi_id }) { sazumi_call ->
                         val sazumi_person = sazumi_names[sazumi_call.sazumi_chat] ?: Person(sazumi_call.sazumi_chat)
-                        CallLogLine(sazumi_call, sazumi_person, sazumi_call.sazumi_sender == sazumi_engine.sazumi_me, {
-                            sazumi_target = sazumi_person
-                            sazumi_asking = true
-                        }) { sazumi_nav.go("room:${sazumi_call.sazumi_chat}") }
+                        CallLogLine(
+                            sazumi_call, sazumi_person, sazumi_call.sazumi_sender == sazumi_engine.sazumi_me,
+                            Modifier.animateItem(fadeInSpec = null, placementSpec = calm(), fadeOutSpec = quick()).graphicsLayer {
+                                alpha = if (sazumi_held?.sazumi_item?.sazumi_id == sazumi_call.sazumi_id) 0f else 1f
+                            },
+                            {
+                                sazumi_target = sazumi_person
+                                sazumi_asking = true
+                            },
+                            { sazumi_place ->
+                                val sazumi_home = sazumi_frame[0]
+                                if (sazumi_held == null && sazumi_home?.isAttached == true && sazumi_place.isAttached) {
+                                    sazumi_held = Held(sazumi_call, sazumi_home.localPositionOf(sazumi_place, Offset.Zero).round(), sazumi_place.size.width)
+                                }
+                            },
+                        ) { sazumi_nav.go("room:${sazumi_call.sazumi_chat}") }
                     }
                 }
                 if (sazumi_calls?.isEmpty() == true) item("empty") {
@@ -253,20 +298,58 @@ fun CallsScreen(sazumi_nav: Nav) {
             }
             BottomBar(sazumi_nav, "calls")
         }
+        sazumi_held?.let { sazumi_holding ->
+            val sazumi_call = sazumi_holding.sazumi_item
+            FocusMenu(
+                sazumi_holding, false, sazumi_shift, null, null,
+                listOf(
+                    Choice(Icons.sazumi_chats, "Open chat") { release { sazumi_nav.go("room:${sazumi_call.sazumi_chat}") } },
+                    Choice(Icons.sazumi_trash, "Delete call", true) { release { sazumi_engine.deleteMessage(sazumi_call) } },
+                ),
+                { release() },
+            ) {
+                CallLogLine(
+                    sazumi_call, sazumi_names[sazumi_call.sazumi_chat] ?: Person(sazumi_call.sazumi_chat), sazumi_call.sazumi_sender == sazumi_engine.sazumi_me,
+                    Modifier.drawBehind {
+                        val sazumi_inset = 8.dp.toPx()
+                        drawRoundRect(Color.White, Offset(sazumi_inset, 0f), Size(size.width - 2 * sazumi_inset, size.height), CornerRadius(18.dp.toPx()))
+                    },
+                    { release() },
+                ) { release() }
+            }
+        }
         if (sazumi_asking) AskCall(sazumi_target.sazumi_title, { sazumi_asking = false }, sazumi_dial)
+        if (sazumi_clearing) {
+            Ask(
+                "Clear call history?", "All calls are removed from this list and from your chats on this phone. They can’t be brought back.", "Clear all",
+                sazumi_close = { sazumi_clearing = false },
+            ) { sazumi_engine.clearCalls() }
+        }
     }
 }
 
 @Composable
-private fun CallLogLine(sazumi_call: Message, sazumi_person: Person, sazumi_own: Boolean, sazumi_dial: () -> Unit, sazumi_open: () -> Unit) {
+private fun CallLogLine(
+    sazumi_call: Message,
+    sazumi_person: Person,
+    sazumi_own: Boolean,
+    sazumi_modifier: Modifier,
+    sazumi_dial: () -> Unit,
+    sazumi_hold: ((LayoutCoordinates) -> Unit)? = null,
+    sazumi_open: () -> Unit,
+) {
+    val sazumi_place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val sazumi_ink = if (!sazumi_own && sazumi_call.sazumi_text == "Missed call") sazumi_wine else sazumi_quiet
     Row(
-        Modifier.center().tap(sazumi_action = sazumi_open).heightIn(min = 70.dp).padding(20.dp, 6.dp, 8.dp, 6.dp),
+        sazumi_modifier.center().onGloballyPositioned { sazumi_place[0] = it }.tap(
+            sazumi_hold = if (sazumi_hold == null) null else ({ sazumi_place[0]?.let(sazumi_hold) }),
+            sazumi_action = sazumi_open,
+        ).heightIn(min = 70.dp).padding(20.dp, 6.dp, 8.dp, 6.dp),
         Arrangement.spacedBy(13.dp), Alignment.CenterVertically,
     ) {
         Avatar(sazumi_person.sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 50.dp, 16)
         Column(Modifier.weight(1f)) {
-            Txt(sazumi_person.sazumi_title, sazumi_size = 16, sazumi_weight = 700, sazumi_lines = 1)
+            Named(sazumi_person.sazumi_title, sazumi_person.sazumi_official)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Glyph(
                     if (sazumi_own) Icons.sazumi_outgoing else Icons.sazumi_incoming, 16.dp,

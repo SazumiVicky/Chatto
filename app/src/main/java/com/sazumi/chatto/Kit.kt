@@ -22,17 +22,16 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -342,6 +341,18 @@ private fun ImageVector.Builder.shape(sazumi_path: String, sazumi_fill: Color?, 
     strokeLineJoin = StrokeJoin.Round,
 )
 
+val sazumi_badge by lazy {
+    ImageVector.Builder("badge", 24.dp, 24.dp, 24f, 24f).apply {
+        shape(
+            "M12 2.800A4.200 4.200 0 0 1 18.510 5.490A4.200 4.200 0 0 1 21.200 12A4.200 4.200 0 0 1 18.510 18.510" +
+                "A4.200 4.200 0 0 1 12 21.200A4.200 4.200 0 0 1 5.490 18.510A4.200 4.200 0 0 1 2.800 12" +
+                "A4.200 4.200 0 0 1 5.490 5.490A4.200 4.200 0 0 1 12 2.800Z",
+            Color(0xFF1D7BE8),
+        )
+        shape("M8 12.300L10.800 15L16 9.500", null, 2.2f, Color.White)
+    }.build()
+}
+
 private fun cat(sazumi_back: Long, sazumi_dots: Long) = ImageVector.Builder("cat", 512.dp, 512.dp, 512f, 512f).apply {
     shape("M0 0H512V512H0Z", Color(sazumi_back))
     shape(sazumi_cat_bubble, Color.White, 12f)
@@ -607,32 +618,63 @@ fun SettingRow(
 }
 
 @Composable
-fun BoxScope.Sheet(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnScope.((() -> Unit) -> Unit) -> Unit) {
+fun BoxScope.Popup(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnScope.((() -> Unit) -> Unit) -> Unit) {
     val sazumi_scope = rememberCoroutineScope()
-    val sazumi_shift = remember { Animatable(1f) }
+    val sazumi_shown = remember { Animatable(0f) }
     val sazumi_gone = remember { booleanArrayOf(false) }
-    LaunchedEffect(Unit) { sazumi_shift.animateTo(0f, calm()) }
+    LaunchedEffect(Unit) { sazumi_shown.animateTo(1f, quick()) }
     fun leave(sazumi_after: () -> Unit) {
         if (sazumi_gone[0]) return
         sazumi_gone[0] = true
         sazumi_scope.launch {
-            sazumi_shift.animateTo(1f, quick())
+            sazumi_shown.animateTo(0f, tween(120))
             sazumi_close()
             sazumi_after()
         }
     }
     BackHandler { leave {} }
     Box(
-        Modifier.matchParentSize().graphicsLayer { alpha = 1f - sazumi_shift.value }.background(Color(0x733A2620))
+        Modifier.matchParentSize().graphicsLayer { alpha = sazumi_shown.value }.background(Color(0x66000000))
             .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { leave {} }
     )
-    Column(
-        Modifier.align(Alignment.BottomCenter).widthIn(max = 600.dp).fillMaxWidth()
-            .graphicsLayer { translationY = size.height * sazumi_shift.value }
-            .clickable(remember { MutableInteractionSource() }, null, onClick = {})
-            .background(Color.White, RoundedCornerShape(24.dp, 24.dp)).navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(20.dp, 26.dp, 20.dp, 14.dp),
-    ) { sazumi_content(::leave) }
+    Box(Modifier.matchParentSize().safeDrawingPadding().padding(28.dp, 16.dp), Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 340.dp).fillMaxWidth()
+                .graphicsLayer {
+                    alpha = sazumi_shown.value
+                    scaleX = .95f + .05f * sazumi_shown.value
+                    scaleY = scaleX
+                }
+                .clickable(remember { MutableInteractionSource() }, null, onClick = {})
+                .background(Color.White, RoundedCornerShape(20.dp))
+                .verticalScroll(rememberScrollState()).padding(12.dp, 22.dp, 12.dp, 10.dp),
+        ) { sazumi_content(::leave) }
+    }
+}
+
+class Act(val sazumi_text: String, val sazumi_danger: Boolean = false, val sazumi_action: () -> Unit = {})
+
+@Composable
+fun BoxScope.Ask(
+    sazumi_title: String,
+    sazumi_text: String,
+    sazumi_acts: List<Act>,
+    sazumi_icon: ImageVector? = null,
+    sazumi_close: () -> Unit,
+) = Popup(sazumi_close) { sazumi_leave ->
+    if (sazumi_icon != null) Image(sazumi_icon, null, Modifier.padding(start = 12.dp, bottom = 12.dp).size(40.dp))
+    Txt(sazumi_title, Modifier.padding(horizontal = 12.dp), 18, 700)
+    if (sazumi_text.isNotEmpty()) Txt(sazumi_text, Modifier.padding(12.dp, 8.dp, 12.dp, 0.dp), sazumi_color = sazumi_quiet, sazumi_line_height = 1.45f)
+    val sazumi_buttons = @Composable {
+        sazumi_acts.forEach { sazumi_act ->
+            Box(
+                Modifier.tap { sazumi_leave(sazumi_act.sazumi_action) }.heightIn(min = 48.dp).padding(12.dp, 6.dp),
+                Alignment.Center,
+            ) { Txt(sazumi_act.sazumi_text, sazumi_weight = 700, sazumi_color = if (sazumi_act.sazumi_danger) sazumi_wine else sazumi_plum) }
+        }
+    }
+    if (sazumi_acts.size > 2) Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.End) { sazumi_buttons() }
+    else Row(Modifier.fillMaxWidth().padding(top = 12.dp), Arrangement.spacedBy(4.dp, Alignment.End)) { sazumi_buttons() }
 }
 
 @Composable
@@ -642,12 +684,35 @@ fun BoxScope.Ask(
     sazumi_yes: String,
     sazumi_close: () -> Unit,
     sazumi_action: () -> Unit,
-) = Sheet(sazumi_close) { sazumi_leave ->
-    Txt(sazumi_title, sazumi_size = 21, sazumi_weight = 800, sazumi_spacing = -.02f)
-    Txt(sazumi_text, Modifier.padding(top = 8.dp, bottom = 18.dp), sazumi_color = sazumi_quiet)
-    MainButton(sazumi_yes, sazumi_color = sazumi_wine) { sazumi_leave(sazumi_action) }
-    Spacer(Modifier.height(8.dp))
-    SoftButton("Cancel", sazumi_color = sazumi_plum, sazumi_fill = Color.White) { sazumi_leave {} }
+) = Ask(sazumi_title, sazumi_text, listOf(Act("Cancel"), Act(sazumi_yes, true, sazumi_action)), sazumi_close = sazumi_close)
+
+@Composable
+fun BoxScope.OfficialNote(sazumi_close: () -> Unit) = Ask(
+    "Official account",
+    "This is the verified, official account of Chatto. Only the Chatto team can use this username, and the badge confirms you are talking to us.",
+    listOf(Act("OK")), sazumi_badge, sazumi_close,
+)
+
+@Composable
+fun Named(
+    sazumi_name: String,
+    sazumi_official: Boolean,
+    sazumi_size: Int = 16,
+    sazumi_weight: Int = 700,
+    sazumi_line_height: Float = 1.35f,
+    sazumi_spacing: Float = 0f,
+    sazumi_align: TextAlign = TextAlign.Unspecified,
+    sazumi_lines: Int = 1,
+    sazumi_open: (() -> Unit)? = null,
+) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Txt(
+        sazumi_name, Modifier.weight(1f, false), sazumi_size, sazumi_weight, sazumi_plum,
+        sazumi_line_height, sazumi_spacing, sazumi_align, sazumi_lines,
+    )
+    if (sazumi_official) Box(
+        if (sazumi_open == null) Modifier.padding(start = 4.dp).semantics { contentDescription = "Official account" }
+        else Modifier.tap("Official account", sazumi_action = sazumi_open).padding(6.dp),
+    ) { Image(sazumi_badge, null, Modifier.size((sazumi_size + 2).dp)) }
 }
 
 @Composable
@@ -664,13 +729,10 @@ fun StoryRing(sazumi_new: Boolean?, sazumi_size: Dp, sazumi_face: @Composable (D
 }
 
 @Composable
-fun BoxScope.AskCall(sazumi_name: String, sazumi_close: () -> Unit, sazumi_action: () -> Unit) = Sheet(sazumi_close) { sazumi_leave ->
-    Txt("Call $sazumi_name?", sazumi_size = 21, sazumi_weight = 800, sazumi_spacing = -.02f)
-    Txt("Their phone rings as soon as you tap Call.", Modifier.padding(top = 8.dp, bottom = 18.dp), sazumi_color = sazumi_quiet)
-    MainButton("Call", sazumi_icon = Icons.sazumi_phone) { sazumi_leave(sazumi_action) }
-    Spacer(Modifier.height(8.dp))
-    SoftButton("Cancel", sazumi_color = sazumi_plum, sazumi_fill = Color.White) { sazumi_leave {} }
-}
+fun BoxScope.AskCall(sazumi_name: String, sazumi_close: () -> Unit, sazumi_action: () -> Unit) = Ask(
+    "Call $sazumi_name?", "Their phone rings as soon as you tap Call.",
+    listOf(Act("Cancel"), Act("Call", sazumi_action = sazumi_action)), sazumi_close = sazumi_close,
+)
 
 @Composable
 fun PersonLine(
@@ -685,7 +747,7 @@ fun PersonLine(
 ) {
     Avatar(sazumi_person.sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 46.dp, 15)
     Column(Modifier.weight(1f)) {
-        Txt(sazumi_person.sazumi_title, sazumi_size = 16, sazumi_weight = 700, sazumi_lines = 1)
+        Named(sazumi_person.sazumi_title, sazumi_person.sazumi_official)
         if (sazumi_note.length > 1) Txt(sazumi_note, sazumi_size = 14, sazumi_color = sazumi_quiet, sazumi_lines = 1)
     }
     sazumi_end()

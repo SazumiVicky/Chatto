@@ -36,7 +36,7 @@ There are limits you should know about.
 
 You need a free [Supabase](https://supabase.com) project and a fork of this repository.
 
-1. Run `supabase/setup.sql` once in the SQL Editor, then run `supabase/friends.sql`.
+1. Run `supabase/setup.sql` once in the SQL Editor, then run `supabase/friends.sql` and `supabase/official.sql`. The last one reserves the username `chatto` and adds the verified badge. To give an account that name and badge, sign up in the app first, then run `update public.sazumi_profiles set username = 'chatto', official = true where id = (select id from auth.users where email = 'you@example.com');` with your own email.
 2. Set up custom SMTP, then paste `email/otp.html` into the Confirm signup and Magic link email templates. Use a 6-digit code that lasts 600 seconds.
 3. In the Realtime settings, turn off public access.
 4. Deploy the `sweep` Edge Function and call it every 30 minutes with an `x-sazumi-key` header. Its value must match the `SAZUMI_HOOK_KEY` function secret.

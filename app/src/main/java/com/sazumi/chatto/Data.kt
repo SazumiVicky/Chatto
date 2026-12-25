@@ -29,6 +29,7 @@ data class Person(
     val sazumi_close: Boolean = false,
     val sazumi_blocked: Boolean = false,
     val sazumi_verified: Boolean = false,
+    val sazumi_official: Boolean = false,
 ) {
     val sazumi_title get() = sazumi_name.ifEmpty { "New person" }
 
@@ -160,6 +161,7 @@ data class ChatRow(
     @Embedded val sazumi_chat: Chat,
     val sazumi_person_name: String?,
     val sazumi_person_photo: String?,
+    val sazumi_person_official: Boolean?,
     val sazumi_last_text: String?,
     val sazumi_last_type: String?,
     val sazumi_last_sender: String?,
@@ -231,6 +233,7 @@ interface ChattoDao {
     @Query(
         """
         SELECT c.*, p.sazumi_name AS sazumi_person_name, p.sazumi_photo AS sazumi_person_photo,
+            p.sazumi_official AS sazumi_person_official,
             m.sazumi_text AS sazumi_last_text, m.sazumi_type AS sazumi_last_type, m.sazumi_sender AS sazumi_last_sender,
             m.sazumi_status AS sazumi_last_status, m.sazumi_at AS sazumi_last_at, m.sazumi_seconds AS sazumi_last_seconds,
             s.sazumi_name AS sazumi_last_name,
@@ -257,6 +260,9 @@ interface ChattoDao {
 
     @Query("SELECT * FROM Message WHERE sazumi_type='call' ORDER BY sazumi_at DESC LIMIT 200")
     fun watchCalls(): Flow<List<Message>>
+
+    @Query("SELECT * FROM Message WHERE sazumi_type='call'")
+    fun calls(): List<Message>
 
     @Query("SELECT * FROM Message WHERE sazumi_chat=:sazumi_chat")
     fun messagesOf(sazumi_chat: String): List<Message>
@@ -504,7 +510,7 @@ interface ChattoDao {
         Upload::class, Trash::class, Story::class, StoryTarget::class, StoryView::class,
         SignalSession::class, SignalIdentity::class, SignalKey::class, SignalBase::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class ChattoDb : RoomDatabase() {

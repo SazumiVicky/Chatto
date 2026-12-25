@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -67,6 +66,7 @@ fun ProfileScreen(sazumi_nav: Nav) {
     val sazumi_permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         if (!it) sazumi_problem = "Allow notifications for Chatto in your phone settings."
     }
+    LaunchedEffect(Unit) { sazumi_engine.refreshProfile() }
 
     Box(Modifier.fillMaxSize()) {
         Page("", { sazumi_nav.back() }, sazumi_cards = true, sazumi_end = {
@@ -83,7 +83,9 @@ fun ProfileScreen(sazumi_nav: Nav) {
                     sazumi_color = Color.White,
                 )
                 Column(Modifier.weight(1f)) {
-                    Txt(sazumi_profile?.sazumi_name.orEmpty(), sazumi_size = 24, sazumi_weight = 800, sazumi_line_height = 1.15f, sazumi_spacing = -.03f)
+                    Named(
+                        sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_official == true, 24, 800, 1.15f, -.03f, sazumi_lines = 3,
+                    ) { sazumi_ask = "official" }
                     Txt("@${sazumi_profile?.sazumi_username.orEmpty()}", Modifier.padding(top = 3.dp), sazumi_weight = 600)
                     val sazumi_about = sazumi_profile?.sazumi_about.orEmpty()
                     if (sazumi_about.isNotEmpty()) Txt(sazumi_about, Modifier.padding(top = 3.dp))
@@ -127,22 +129,19 @@ fun ProfileScreen(sazumi_nav: Nav) {
             }
         }
         if (sazumi_ask == "logout") {
-            Sheet({ sazumi_ask = "" }) { sazumi_leave ->
-                Txt("Log out?", sazumi_size = 21, sazumi_weight = 800, sazumi_spacing = -.02f)
-                Txt(
-                    "Your chats live only on this phone and will be deleted from it. Back them up first if you want to keep them.",
-                    Modifier.padding(top = 8.dp, bottom = 18.dp), sazumi_color = sazumi_quiet,
-                )
-                MainButton("Back up first") { sazumi_leave { sazumi_nav.go("backup") } }
-                Spacer(Modifier.height(8.dp))
-                SoftButton("Log out and delete chats") {
-                    sazumi_leave {
+            Ask(
+                "Log out?", "Your chats live only on this phone and will be deleted from it. Back them up first if you want to keep them.",
+                listOf(
+                    Act("Back up first") { sazumi_nav.go("backup") },
+                    Act("Log out and delete chats", true) {
                         sazumi_busy = true
                         sazumi_engine.act { sazumi_engine.logOut() }
-                    }
-                }
-            }
+                    },
+                    Act("Cancel"),
+                ),
+            ) { sazumi_ask = "" }
         }
+        if (sazumi_ask == "official") OfficialNote { sazumi_ask = "" }
         if (sazumi_ask == "delete") {
             Ask(
                 "Delete your account?",
@@ -187,9 +186,8 @@ fun AboutScreen(sazumi_nav: Nav) {
             listOf(
                 Triple("Source code", "GitHub", "https://github.com/SazumiVicky/Chatto"),
                 Triple("License", "GNU AGPL-3.0", "https://www.gnu.org/licenses/agpl-3.0.html"),
-                Triple("Emoji", "Twemoji, CC BY 4.0", "https://github.com/jdecked/twemoji"),
             ).forEachIndexed { sazumi_index, (sazumi_name, sazumi_value, sazumi_link) ->
-                SettingRow({ runCatching { sazumi_browser.openUri(sazumi_link) } }, sazumi_text = sazumi_name, sazumi_divider = sazumi_index < 2) {
+                SettingRow({ runCatching { sazumi_browser.openUri(sazumi_link) } }, sazumi_text = sazumi_name, sazumi_divider = sazumi_index < 1) {
                     Txt(sazumi_value, sazumi_color = sazumi_quiet)
                     Glyph(Icons.sazumi_next, 17.dp, sazumi_color = sazumi_quiet)
                 }
@@ -293,11 +291,17 @@ fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
             sazumi_keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
         ) { sazumi_name = it.take(40) }
         Txt("Username", Modifier.padding(top = 15.dp, bottom = 8.dp), sazumi_weight = 700)
-        Field(
+        val sazumi_official = sazumi_old?.sazumi_official == true
+        if (sazumi_official) {
+            Box(
+                Modifier.fillMaxWidth().background(sazumi_field, RoundedCornerShape(14.dp)).heightIn(min = 54.dp).padding(horizontal = 16.dp),
+                Alignment.CenterStart,
+            ) { Named(sazumi_username, true, sazumi_weight = 500) }
+        } else Field(
             sazumi_username, "3 to 20 letters, numbers or _", Modifier.fillMaxWidth(), "Username",
             sazumi_keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next, autoCorrectEnabled = false),
         ) { sazumi_username = it.trim().removePrefix("@").lowercase().take(20) }
-        val sazumi_note = when (sazumi_check) {
+        val sazumi_note = if (sazumi_official) "An official username can’t be changed." else when (sazumi_check) {
             "ok" -> "@$sazumi_username is yours"
             "wait" -> "Checking…"
             "taken" -> "That username is taken."
@@ -307,7 +311,7 @@ fun EditScreen(sazumi_nav: Nav?, sazumi_done: () -> Unit) {
         }
         Txt(
             sazumi_note, Modifier.padding(top = 7.dp), 14, 600,
-            if (sazumi_check == "ok") sazumi_ok else if (sazumi_check == "taken" || sazumi_check == "rule") sazumi_wine else sazumi_quiet,
+            if (sazumi_official) sazumi_quiet else if (sazumi_check == "ok") sazumi_ok else if (sazumi_check == "taken" || sazumi_check == "rule") sazumi_wine else sazumi_quiet,
         )
         Txt("About", Modifier.padding(top = 15.dp, bottom = 8.dp), sazumi_weight = 700)
         Field(

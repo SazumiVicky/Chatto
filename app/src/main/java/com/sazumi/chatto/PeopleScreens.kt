@@ -111,7 +111,10 @@ fun NewChatScreen(sazumi_nav: Nav) {
         if (sazumi_row != null) {
             val sazumi_known = sazumi_people.firstOrNull { it.sazumi_id == sazumi_row.sazumi_id }?.sazumi_state == Person.sazumi_friend
             PersonLine(
-                Person(sazumi_row.sazumi_id, sazumi_row.sazumi_username, sazumi_row.sazumi_name, sazumi_row.sazumi_about, sazumi_row.sazumi_photo),
+                Person(
+                    sazumi_row.sazumi_id, sazumi_row.sazumi_username, sazumi_row.sazumi_name, sazumi_row.sazumi_about, sazumi_row.sazumi_photo,
+                    sazumi_official = sazumi_row.sazumi_official,
+                ),
                 Modifier.padding(top = 6.dp),
             ) {
                 Box(
@@ -306,6 +309,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_online by sazumi_engine.sazumi_online.collectAsStateWithLifecycle()
     val sazumi_dial = rememberCall(sazumi_id)
     var sazumi_calling by remember { mutableStateOf(false) }
+    var sazumi_official by remember { mutableStateOf(false) }
     var sazumi_asking by remember { mutableStateOf(false) }
     var sazumi_problem by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { sazumi_engine.refreshPerson(sazumi_id) }
@@ -327,7 +331,10 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
                     sazumi_id, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, 116.dp, 38,
                     sazumi_color = Color.White, sazumi_hidden = sazumi_person.sazumi_state == Person.sazumi_asking,
                 )
-                Txt(sazumi_person.sazumi_title, Modifier.padding(top = 12.dp), 26, 800, sazumi_line_height = 1.15f, sazumi_spacing = -.03f, sazumi_align = TextAlign.Center)
+                Spacer(Modifier.height(12.dp))
+                Named(
+                    sazumi_person.sazumi_title, sazumi_person.sazumi_official, 26, 800, 1.15f, -.03f, TextAlign.Center, 3,
+                ) { sazumi_official = true }
                 if (sazumi_person.sazumi_username.isNotEmpty()) Txt("@${sazumi_person.sazumi_username}", Modifier.padding(top = 2.dp), sazumi_weight = 600)
                 if (sazumi_id in sazumi_online) Txt("Online", Modifier.padding(top = 4.dp), 14, 600)
             }
@@ -365,6 +372,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
             }, sazumi_text = if (sazumi_person.sazumi_blocked) "Unblock" else "Block", sazumi_color = sazumi_wine, sazumi_icon = Icons.sazumi_block, sazumi_divider = false) }
             if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, sazumi_size = 14, sazumi_weight = 600, sazumi_color = sazumi_wine)
         }
+        if (sazumi_official) OfficialNote { sazumi_official = false }
         if (sazumi_calling) AskCall(sazumi_person.sazumi_title, { sazumi_calling = false }, sazumi_dial)
         if (sazumi_asking) {
             Ask(

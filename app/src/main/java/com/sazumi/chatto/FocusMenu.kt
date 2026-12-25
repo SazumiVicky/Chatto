@@ -5,11 +5,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,15 +23,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +51,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 class Held<T>(val sazumi_item: T, val sazumi_place: IntOffset, val sazumi_width: Int)
@@ -105,6 +113,32 @@ fun FocusMenu(
             sazumi_row.place(across(sazumi_row.width), sazumi_now - sazumi_above)
             sazumi_body.place(sazumi_held.sazumi_place.x, sazumi_now)
             sazumi_list.place(across(sazumi_list.width), sazumi_now + sazumi_body.height + sazumi_gap)
+        }
+    }
+}
+
+@Composable
+fun BoxScope.DropMenu(sazumi_choices: List<Choice>, sazumi_close: () -> Unit) {
+    val sazumi_scope = rememberCoroutineScope()
+    val sazumi_shift = remember { Animatable(0f) }
+    val sazumi_gone = remember { booleanArrayOf(false) }
+    LaunchedEffect(Unit) { sazumi_shift.animateTo(1f, quick()) }
+    fun leave(sazumi_after: () -> Unit) {
+        if (sazumi_gone[0]) return
+        sazumi_gone[0] = true
+        sazumi_scope.launch {
+            sazumi_shift.animateTo(0f, tween(120))
+            sazumi_close()
+            sazumi_after()
+        }
+    }
+    BackHandler { leave {} }
+    Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { leave {} })
+    Box(Modifier.matchParentSize().safeDrawingPadding().center().padding(8.dp, 6.dp), Alignment.TopEnd) {
+        Box(Modifier.pop(sazumi_shift, 1f, 0f).border(1.dp, sazumi_line, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState())) {
+            Choices(sazumi_choices.map { sazumi_choice ->
+                Choice(sazumi_choice.sazumi_icon, sazumi_choice.sazumi_text, sazumi_choice.sazumi_danger) { leave(sazumi_choice.sazumi_action) }
+            })
         }
     }
 }

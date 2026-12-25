@@ -33,12 +33,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -223,7 +221,9 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         )
                     }
                     Column(Modifier.weight(1f)) {
-                        Txt(sazumi_title, sazumi_size = 17, sazumi_weight = 700, sazumi_line_height = 1.25f, sazumi_lines = 1)
+                        Named(
+                            sazumi_title, sazumi_chat?.sazumi_group == false && sazumi_person?.sazumi_official == true, 17, sazumi_line_height = 1.25f,
+                        ) { sazumi_ask = "official" }
                         val sazumi_note = when {
                             sazumi_now_typing != null && sazumi_chat?.sazumi_group == true ->
                                 "${sazumi_names[sazumi_now_typing.sazumi_person]?.sazumi_title ?: "Someone"} is typing…"
@@ -330,7 +330,35 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                 }
             }
         }
-        if (sazumi_menu) RoomMenu(sazumi_id, sazumi_chat, sazumi_person, sazumi_nav, { sazumi_menu = false }) { sazumi_ask = it }
+        if (sazumi_menu) {
+            val sazumi_group = sazumi_chat?.sazumi_group == true
+            val sazumi_muted = sazumi_chat?.sazumi_muted == true
+            val sazumi_blocked = sazumi_person?.sazumi_blocked == true
+            DropMenu(
+                buildList {
+                    add(Choice(Icons.sazumi_person, if (sazumi_group) "Group info" else "View profile") {
+                        sazumi_nav.go(if (sazumi_group) "group:$sazumi_id" else "person:$sazumi_id")
+                    })
+                    if (!sazumi_group) add(Choice(Icons.sazumi_verified, "Verify security code") { sazumi_nav.go("code:$sazumi_id") })
+                    add(Choice(if (sazumi_muted) Icons.sazumi_bell else Icons.sazumi_bell_off, if (sazumi_muted) "Unmute" else "Mute") {
+                        sazumi_engine.mute(sazumi_id, !sazumi_muted)
+                    })
+                    add(Choice(Icons.sazumi_trash, "Clear chat") { sazumi_ask = "clear" })
+                    if (sazumi_group && sazumi_chat?.sazumi_state == Chat.sazumi_left) {
+                        add(Choice(Icons.sazumi_leave, "Delete chat", true) {
+                            sazumi_engine.deleteChat(sazumi_id)
+                            sazumi_nav.back()
+                        })
+                    }
+                    if (!sazumi_group) {
+                        add(Choice(Icons.sazumi_block, if (sazumi_blocked) "Unblock" else "Block", true) {
+                            if (!sazumi_blocked) sazumi_ask = "block"
+                            else sazumi_scope.launch { runCatching { sazumi_engine.unblock(sazumi_id) }.onFailure { sazumi_problem = explain(it) } }
+                        })
+                    }
+                },
+            ) { sazumi_menu = false }
+        }
         sazumi_held?.let { sazumi_holding ->
             val sazumi_message = sazumi_by_id[sazumi_holding.sazumi_item.sazumi_id] ?: sazumi_holding.sazumi_item
             val sazumi_own = sazumi_message.sazumi_sender == sazumi_me
@@ -363,32 +391,22 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
         sazumi_doomed?.let { sazumi_message ->
             val sazumi_all = sazumi_message.sazumi_sender == sazumi_me && sazumi_message.sazumi_type != "call" &&
                 sazumi_message.sazumi_type != "gone" && sazumi_chat?.sazumi_state == Chat.sazumi_active && sazumi_person?.sazumi_blocked != true
-            Sheet({ sazumi_doomed = null }) { sazumi_leave ->
-                Txt("Delete message?", sazumi_size = 21, sazumi_weight = 800, sazumi_spacing = -.02f)
-                Txt(
-                    if (sazumi_all) "Deleting for everyone removes it from their phone the next time it connects. They may have seen it already."
-                    else "It is removed from this phone only.",
-                    Modifier.padding(top = 8.dp, bottom = 18.dp), sazumi_color = sazumi_quiet,
-                )
-                if (sazumi_all) {
-                    MainButton("Delete for everyone", sazumi_color = sazumi_wine) {
-                        sazumi_leave {
-                            if (sazumi_player.sazumi_message == sazumi_message.sazumi_id) sazumi_player.stop()
-                            sazumi_engine.deleteForAll(sazumi_message)
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-                SoftButton("Delete for me") {
-                    sazumi_leave {
-                        if (sazumi_player.sazumi_message == sazumi_message.sazumi_id) sazumi_player.stop()
-                        sazumi_engine.deleteMessage(sazumi_message)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                SoftButton("Cancel", sazumi_color = sazumi_plum, sazumi_fill = Color.White) { sazumi_leave {} }
+            val sazumi_mine = Act("Delete for me", true) {
+                if (sazumi_player.sazumi_message == sazumi_message.sazumi_id) sazumi_player.stop()
+                sazumi_engine.deleteMessage(sazumi_message)
             }
+            val sazumi_every = Act("Delete for everyone", true) {
+                if (sazumi_player.sazumi_message == sazumi_message.sazumi_id) sazumi_player.stop()
+                sazumi_engine.deleteForAll(sazumi_message)
+            }
+            Ask(
+                "Delete message?",
+                if (sazumi_all) "Deleting for everyone removes it from their phone the next time it connects. They may have seen it already."
+                else "It is removed from this phone only.",
+                if (sazumi_all) listOf(sazumi_every, sazumi_mine, Act("Cancel")) else listOf(Act("Cancel"), sazumi_mine),
+            ) { sazumi_doomed = null }
         }
+        if (sazumi_ask == "official") OfficialNote { sazumi_ask = "" }
         if (sazumi_ask == "block") {
             Ask("Block $sazumi_title?", "They can’t send you messages or stories. They won’t be told.", "Block", sazumi_close = { sazumi_ask = "" }) {
                 sazumi_scope.launch {
@@ -410,12 +428,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                 sazumi_engine.clearChat(sazumi_id)
             }
         }
-        if (sazumi_problem.isNotEmpty()) {
-            Sheet({ sazumi_problem = "" }) { sazumi_leave ->
-                Txt(sazumi_problem, Modifier.padding(bottom = 18.dp), 17, 700)
-                MainButton("OK") { sazumi_leave {} }
-            }
-        }
+        if (sazumi_problem.isNotEmpty()) Ask(sazumi_problem, "", listOf(Act("OK"))) { sazumi_problem = "" }
         sazumi_viewed?.let { MediaViewer(it) { sazumi_viewed = null } }
         sazumi_once?.let { OnceViewer(it) { sazumi_once = null } }
         sazumi_sending?.let { sazumi_uri ->
@@ -789,49 +802,6 @@ private fun RequestBar(
     Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
         SoftButton("Delete", Modifier.weight(1f), sazumi_plum, Color.White, sazumi_delete)
         SoftButton("Block", Modifier.weight(1f), sazumi_fill = Color.White, sazumi_action = sazumi_block)
-    }
-}
-
-@Composable
-private fun BoxScope.RoomMenu(
-    sazumi_id: String,
-    sazumi_chat: Chat?,
-    sazumi_person: Person?,
-    sazumi_nav: Nav,
-    sazumi_close: () -> Unit,
-    sazumi_ask: (String) -> Unit,
-) = Sheet(sazumi_close) { sazumi_leave ->
-    val sazumi_engine = LocalEngine.current
-    val sazumi_scope = rememberCoroutineScope()
-    val sazumi_group = sazumi_chat?.sazumi_group == true
-    val sazumi_muted = sazumi_chat?.sazumi_muted == true
-    val sazumi_left = sazumi_group && sazumi_chat?.sazumi_state == Chat.sazumi_left
-    SettingRow({
-        sazumi_leave { sazumi_nav.go(if (sazumi_group) "group:$sazumi_id" else "person:$sazumi_id") }
-    }, sazumi_text = if (sazumi_group) "Group info" else "View profile")
-    if (!sazumi_group) SettingRow({ sazumi_leave { sazumi_nav.go("code:$sazumi_id") } }, sazumi_text = "Verify security code")
-    SettingRow({ sazumi_leave { sazumi_engine.mute(sazumi_id, !sazumi_muted) } }, sazumi_text = if (sazumi_muted) "Unmute" else "Mute")
-    SettingRow({ sazumi_leave { sazumi_ask("clear") } }, sazumi_text = "Clear chat", sazumi_divider = !sazumi_group || sazumi_left)
-    if (sazumi_left) {
-        SettingRow({
-            sazumi_leave {
-                sazumi_engine.deleteChat(sazumi_id)
-                sazumi_nav.back()
-            }
-        }, sazumi_text = "Delete chat", sazumi_color = sazumi_wine, sazumi_divider = false)
-    }
-    if (!sazumi_group) {
-        val sazumi_blocked = sazumi_person?.sazumi_blocked == true
-        SettingRow({
-            if (sazumi_blocked) {
-                sazumi_scope.launch {
-                    runCatching { sazumi_engine.unblock(sazumi_id) }
-                    sazumi_leave {}
-                }
-            } else {
-                sazumi_leave { sazumi_ask("block") }
-            }
-        }, sazumi_text = if (sazumi_blocked) "Unblock" else "Block", sazumi_color = sazumi_wine, sazumi_divider = false)
     }
 }
 

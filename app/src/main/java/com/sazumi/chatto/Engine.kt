@@ -231,6 +231,11 @@ class Engine(private val sazumi_app: Application) {
     fun watchProfile() = sazumi_dao.watchSetting("profile")
         .map { sazumi_text -> sazumi_text?.let { sazumi_json.decodeFromString(ProfileRow.serializer(), it) } }
 
+    fun refreshProfile() = act {
+        sazumi_server.fresh()
+        sazumi_server.ownProfile(sazumi_me)?.let(::keepProfile)
+    }
+
     fun watchSwitch(sazumi_key: String) = sazumi_dao.watchSetting(sazumi_key).map { it != "0" }
 
     fun flip(sazumi_key: String, sazumi_on: Boolean) = act { put(sazumi_key, if (sazumi_on) "1" else "0") }
@@ -249,7 +254,7 @@ class Engine(private val sazumi_app: Application) {
     ) = withContext(Dispatchers.IO) {
         sazumi_server.fresh()
         val sazumi_face = sazumi_picture?.let { sazumi_server.uploadFace(sazumi_me, it) } ?: sazumi_photo
-        val sazumi_row = ProfileRow(sazumi_me, sazumi_username, sazumi_name, sazumi_about, sazumi_face)
+        val sazumi_row = ProfileRow(sazumi_me, sazumi_username, sazumi_name, sazumi_about, sazumi_face, profile()?.sazumi_official == true)
         sazumi_server.saveProfile(sazumi_row)
         keepProfile(sazumi_row)
         attempt { sazumi_server.deleteFaces(sazumi_me, sazumi_face) }
@@ -913,6 +918,7 @@ class Engine(private val sazumi_app: Application) {
         sazumi_name = sazumi_row.sazumi_name,
         sazumi_about = sazumi_row.sazumi_about,
         sazumi_photo = sazumi_row.sazumi_photo,
+        sazumi_official = sazumi_row.sazumi_official,
     )
 
     private fun recipients(sazumi_chat: Chat) =
@@ -1054,6 +1060,8 @@ class Engine(private val sazumi_app: Application) {
     }
 
     fun clearChat(sazumi_chat: String) = act { tx { sazumi_dao.messagesOf(sazumi_chat).forEach(::dropMessage) } }
+
+    fun clearCalls() = act { tx { sazumi_dao.calls().forEach(::dropMessage) } }
 
     fun mute(sazumi_chat: String, sazumi_on: Boolean) = act {
         tx { sazumi_dao.chat(sazumi_chat)?.let { sazumi_dao.updateChat(it.copy(sazumi_muted = sazumi_on)) } }

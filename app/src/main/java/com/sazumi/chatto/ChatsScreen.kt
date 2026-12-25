@@ -388,7 +388,7 @@ private fun ChatLine(
             if (sazumi_online) OnlineDot(Modifier.align(Alignment.BottomEnd).semantics { contentDescription = "Online" })
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Txt(sazumi_row.sazumi_title, sazumi_size = 16, sazumi_weight = 700, sazumi_lines = 1)
+            Named(sazumi_row.sazumi_title, sazumi_row.sazumi_person_official == true)
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sazumi_own && !sazumi_typing && sazumi_type != "gone") StatusMark(sazumi_row.sazumi_last_status ?: 0, false)
                 Txt(

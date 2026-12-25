@@ -27,6 +27,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -41,6 +43,7 @@ import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ProfileRow(
     @SerialName("id") val sazumi_id: String,
@@ -48,6 +51,7 @@ data class ProfileRow(
     @SerialName("name") val sazumi_name: String,
     @SerialName("about") val sazumi_about: String,
     @SerialName("photo") val sazumi_photo: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) @SerialName("official") val sazumi_official: Boolean = false,
 )
 
 @Serializable
@@ -58,6 +62,7 @@ data class PersonRow(
     @SerialName("about") val sazumi_about: String,
     @SerialName("photo") val sazumi_photo: String,
     @SerialName("identity_key") val sazumi_identity: String? = null,
+    @SerialName("official") val sazumi_official: Boolean = false,
 )
 
 @Serializable

@@ -105,7 +105,7 @@ object Backup {
 
     fun merge(sazumi_dao: ChattoDao, sazumi_part: BackupPart, sazumi_waiting: (Message) -> Unit) {
         sazumi_part.sazumi_people.forEach { sazumi_person ->
-            if (sazumi_dao.addPerson(sazumi_person.copy(sazumi_verified = false)) < 0) {
+            if (sazumi_dao.addPerson(sazumi_person.copy(sazumi_verified = false, sazumi_official = false)) < 0) {
                 sazumi_dao.person(sazumi_person.sazumi_id)?.let {
                     sazumi_dao.updatePerson(
                         it.copy(
