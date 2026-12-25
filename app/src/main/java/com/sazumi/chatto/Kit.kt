@@ -1,7 +1,7 @@
 package com.sazumi.chatto
 
+import android.os.Build
 import android.text.format.DateFormat
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -51,7 +51,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,7 +87,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Date
 
@@ -443,7 +441,7 @@ fun MainButton(
     sazumi_text: String,
     sazumi_modifier: Modifier = Modifier,
     sazumi_ready: Boolean = true,
-    sazumi_color: Color = sazumi_berry,
+    sazumi_color: Color = sazumi_plum,
     sazumi_icon: ImageVector? = null,
     sazumi_action: () -> Unit,
 ) {
@@ -563,7 +561,7 @@ fun Page(
     sazumi_end: @Composable () -> Unit = {},
     sazumi_head: @Composable () -> Unit = {},
     sazumi_content: @Composable ColumnScope.() -> Unit,
-) = Column(Modifier.fillMaxSize().background(if (sazumi_cards) sazumi_pale else sazumi_paper)) {
+) = Column(Modifier.fillMaxSize().frost(LocalVeil.current).background(if (sazumi_cards) sazumi_pale else sazumi_paper)) {
     Header(sazumi_title, sazumi_back, sazumi_end)
     Box(Modifier.weight(1f)) {
         Stack(if (sazumi_tall) Dp.Infinity else 0.dp, sazumi_head) {
@@ -617,25 +615,14 @@ fun SettingRow(
     if (sazumi_divider) Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
 }
 
+private val sazumi_dim = if (Build.VERSION.SDK_INT >= 31) Color(0x403A2620) else Color(0x803A2620)
+
 @Composable
 fun BoxScope.Popup(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnScope.((() -> Unit) -> Unit) -> Unit) {
-    val sazumi_scope = rememberCoroutineScope()
-    val sazumi_shown = remember { Animatable(0f) }
-    val sazumi_gone = remember { booleanArrayOf(false) }
-    LaunchedEffect(Unit) { sazumi_shown.animateTo(1f, quick()) }
-    fun leave(sazumi_after: () -> Unit) {
-        if (sazumi_gone[0]) return
-        sazumi_gone[0] = true
-        sazumi_scope.launch {
-            sazumi_shown.animateTo(0f, tween(120))
-            sazumi_close()
-            sazumi_after()
-        }
-    }
-    BackHandler { leave {} }
+    val (sazumi_shown, sazumi_leave) = rememberShown(sazumi_close)
     Box(
-        Modifier.matchParentSize().graphicsLayer { alpha = sazumi_shown.value }.background(Color(0x66000000))
-            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { leave {} }
+        Modifier.matchParentSize().graphicsLayer { alpha = sazumi_shown.value }.background(sazumi_dim)
+            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { sazumi_leave {} }
     )
     Box(Modifier.matchParentSize().safeDrawingPadding().padding(28.dp, 16.dp), Alignment.Center) {
         Column(
@@ -648,7 +635,7 @@ fun BoxScope.Popup(sazumi_close: () -> Unit, sazumi_content: @Composable ColumnS
                 .clickable(remember { MutableInteractionSource() }, null, onClick = {})
                 .background(Color.White, RoundedCornerShape(20.dp))
                 .verticalScroll(rememberScrollState()).padding(12.dp, 22.dp, 12.dp, 10.dp),
-        ) { sazumi_content(::leave) }
+        ) { sazumi_content(sazumi_leave) }
     }
 }
 
@@ -710,9 +697,9 @@ fun Named(
         sazumi_line_height, sazumi_spacing, sazumi_align, sazumi_lines,
     )
     if (sazumi_official) Box(
-        if (sazumi_open == null) Modifier.padding(start = 4.dp).semantics { contentDescription = "Official account" }
-        else Modifier.tap("Official account", sazumi_action = sazumi_open).padding(6.dp),
-    ) { Image(sazumi_badge, null, Modifier.size((sazumi_size + 2).dp)) }
+        if (sazumi_open == null) Modifier.padding(start = 3.dp).semantics { contentDescription = "Official account" }
+        else Modifier.tap("Official account", sazumi_action = sazumi_open).padding(3.dp, 4.dp, 8.dp, 4.dp),
+    ) { Image(sazumi_badge, null, Modifier.size(with(LocalDensity.current) { (sazumi_size * .85f).sp.toDp() })) }
 }
 
 @Composable

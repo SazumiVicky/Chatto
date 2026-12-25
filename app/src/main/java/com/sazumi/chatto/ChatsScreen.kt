@@ -97,7 +97,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
     val sazumi_scope = rememberCoroutineScope()
     var sazumi_held by remember { mutableStateOf<Held<ChatRow>?>(null) }
     var sazumi_doomed by remember { mutableStateOf<ChatRow?>(null) }
-    val sazumi_shift = remember { Animatable(0f) }
+    val sazumi_shift = LocalVeil.current
     val sazumi_frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     fun release(sazumi_after: () -> Unit = {}) {

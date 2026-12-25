@@ -84,7 +84,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,18 +118,10 @@ fun LightBars(sazumi_light: Boolean) {
 
 @Composable
 private fun StoryPicture(sazumi_story: Story, sazumi_caption: Modifier, sazumi_text_space: Modifier) {
-    val sazumi_enter = remember(sazumi_story.sazumi_id) { Animatable(0f) }
-    LaunchedEffect(sazumi_story.sazumi_id) { sazumi_enter.animateTo(1f, calm()) }
     val sazumi_paint = sazumi_paints[sazumi_story.sazumi_color.coerceIn(0, 4)]
     val sazumi_info = remember(sazumi_story.sazumi_file) { decodeInfo(sazumi_story.sazumi_file) }
     val sazumi_photo = sazumi_story.sazumi_kind == "photo"
-    Box(
-        Modifier.fillMaxSize().graphicsLayer {
-            alpha = .2f + .8f * sazumi_enter.value
-            scaleX = 1.04f - .04f * sazumi_enter.value
-            scaleY = scaleX
-        }.background(if (sazumi_photo) Color.Black else sazumi_paint.sazumi_fill),
-    ) {
+    Box(Modifier.fillMaxSize().background(if (sazumi_photo) Color.Black else sazumi_paint.sazumi_fill)) {
         if (sazumi_story.sazumi_local != 1) {
             Txt(
                 if (sazumi_story.sazumi_local == 2) "This story is no longer available" else "Loading…",
@@ -150,6 +144,16 @@ private fun StoryPicture(sazumi_story: Story, sazumi_caption: Modifier, sazumi_t
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun Preload(sazumi_story: Story?) {
+    val sazumi_context = LocalContext.current
+    LaunchedEffect(sazumi_story?.sazumi_id, sazumi_story?.sazumi_local) {
+        if (sazumi_story?.sazumi_kind != "photo" || sazumi_story.sazumi_local != 1) return@LaunchedEffect
+        val sazumi_info = decodeInfo(sazumi_story.sazumi_file) ?: return@LaunchedEffect
+        SingletonImageLoader.get(sazumi_context).enqueue(ImageRequest.Builder(sazumi_context).data(sazumi_info).build())
     }
 }
 
@@ -254,7 +258,7 @@ fun StoryScreen(sazumi_id: String, sazumi_nav: Nav) {
     }
     val sazumi_pager = rememberPagerState(sazumi_order.indexOf(sazumi_id).coerceAtLeast(0)) { sazumi_order.size }
     val sazumi_scope = rememberCoroutineScope()
-    HorizontalPager(sazumi_pager, Modifier.fillMaxSize().background(sazumi_paper)) { sazumi_page ->
+    HorizontalPager(sazumi_pager, Modifier.fillMaxSize().background(Color.Black), beyondViewportPageCount = 1) { sazumi_page ->
         val sazumi_owner = sazumi_order[sazumi_page]
         FriendStory(
             sazumi_known.firstOrNull { it.sazumi_id == sazumi_owner } ?: Person(sazumi_owner),
@@ -287,7 +291,6 @@ private fun FriendStory(
     var sazumi_reply by rememberSaveable { mutableStateOf("") }
     var sazumi_sent by remember { mutableStateOf(false) }
     var sazumi_loved by remember { mutableIntStateOf(0) }
-    val sazumi_progress = remember { mutableFloatStateOf(0f) }
     if (sazumi_stories.isEmpty()) {
         LaunchedEffect(sazumi_active) { if (sazumi_active) sazumi_after() }
         return
@@ -295,6 +298,8 @@ private fun FriendStory(
     val sazumi_index = sazumi_at.coerceIn(0, sazumi_stories.lastIndex)
     val sazumi_story = sazumi_stories[sazumi_index]
     val sazumi_ink = inkOf(sazumi_story)
+    val sazumi_progress = remember(sazumi_story.sazumi_id) { mutableFloatStateOf(0f) }
+    Preload(sazumi_stories.getOrNull(sazumi_index + 1))
 
     fun next() {
         sazumi_sent = false
@@ -400,7 +405,6 @@ fun MyStoryScreen(sazumi_nav: Nav) {
     var sazumi_open by rememberSaveable { mutableStateOf(true) }
     var sazumi_held by remember { mutableStateOf(false) }
     var sazumi_asking by remember { mutableStateOf(false) }
-    val sazumi_progress = remember { mutableFloatStateOf(0f) }
     val sazumi_stories = sazumi_all?.filter { it.sazumi_owner == sazumi_me } ?: return
     if (sazumi_stories.isEmpty()) {
         LaunchedEffect(Unit) { sazumi_nav.back() }
@@ -409,6 +413,8 @@ fun MyStoryScreen(sazumi_nav: Nav) {
     val sazumi_index = sazumi_at.coerceIn(0, sazumi_stories.lastIndex)
     val sazumi_story = sazumi_stories[sazumi_index]
     val sazumi_ink = inkOf(sazumi_story)
+    val sazumi_progress = remember(sazumi_story.sazumi_id) { mutableFloatStateOf(0f) }
+    Preload(sazumi_stories.getOrNull(sazumi_index + 1))
     val sazumi_viewers by remember(sazumi_story.sazumi_id) { sazumi_dao.watchViewers(sazumi_story.sazumi_id) }
         .collectAsStateWithLifecycle(emptyList())
     val sazumi_window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
@@ -420,7 +426,7 @@ fun MyStoryScreen(sazumi_nav: Nav) {
     PlayStory(sazumi_story, sazumi_open || sazumi_held || sazumi_asking, { sazumi_progress.floatValue = it }) {
         if (sazumi_index < sazumi_stories.lastIndex) sazumi_at = sazumi_index + 1 else sazumi_nav.back()
     }
-    Box(Modifier.fillMaxSize().background(sazumi_paper)) {
+    Box(Modifier.fillMaxSize().frost(LocalVeil.current).background(Color.Black)) {
         StoryPicture(sazumi_story, Modifier.navigationBarsPadding().padding(bottom = sazumi_sheet + 24.dp), Modifier.padding(top = 90.dp, bottom = sazumi_sheet))
         TapZones({ sazumi_held = it }, { sazumi_at = maxOf(0, sazumi_index - 1) }) {
             if (sazumi_index < sazumi_stories.lastIndex) sazumi_at = sazumi_index + 1 else sazumi_nav.back()
@@ -462,10 +468,10 @@ fun MyStoryScreen(sazumi_nav: Nav) {
                 }
             }
         }
-        if (sazumi_asking) {
-            Ask("Delete this story?", "It disappears for everyone.", "Delete story", sazumi_close = { sazumi_asking = false }) {
-                sazumi_engine.deleteStory(sazumi_story)
-            }
+    }
+    if (sazumi_asking) Box(Modifier.fillMaxSize()) {
+        Ask("Delete this story?", "It disappears for everyone.", "Delete story", sazumi_close = { sazumi_asking = false }) {
+            sazumi_engine.deleteStory(sazumi_story)
         }
     }
 }
@@ -540,7 +546,7 @@ fun AddStoryScreen(sazumi_nav: Nav) {
     val sazumi_fill by animateColorAsState(sazumi_paint.sazumi_fill, calm(), label = "paint")
     val sazumi_ink = if (sazumi_photo) sazumi_plum else sazumi_paint.sazumi_ink
     Box(Modifier.fillMaxSize().background(sazumi_paper)) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().center().padding(bottom = 8.dp)) {
+        Column(Modifier.fillMaxSize().frost(LocalVeil.current).safeDrawingPadding().center().padding(bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth().padding(8.dp, 0.dp, 8.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(Icons.sazumi_close, "Close") { sazumi_nav.back() }
                 Txt("New story", Modifier.weight(1f).padding(end = 44.dp), 18, 700, sazumi_align = TextAlign.Center)

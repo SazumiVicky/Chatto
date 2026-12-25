@@ -123,7 +123,7 @@ fun NewChatScreen(sazumi_nav: Nav) {
                             sazumi_engine.addFriend(sazumi_row)
                             sazumi_nav.swap("room:${sazumi_row.sazumi_id}")
                         }
-                    }.background(sazumi_berry, RoundedCornerShape(14.dp)).heightIn(min = 44.dp).padding(horizontal = 20.dp),
+                    }.background(sazumi_plum, RoundedCornerShape(22.dp)).heightIn(min = 44.dp).padding(horizontal = 20.dp),
                     Alignment.Center,
                 ) { Txt(if (sazumi_known) "Open" else "Add", sazumi_weight = 700, sazumi_color = Color.White) }
             }

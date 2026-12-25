@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -153,7 +154,9 @@ private fun Home(sazumi_wanted: String, sazumi_handled: () -> Unit) {
         label = "screen",
     ) { sazumi_screen ->
         sazumi_holder.SaveableStateProvider(sazumi_screen) {
-            Box(Modifier.fillMaxSize().background(sazumi_paper)) { Screen(sazumi_screen, sazumi_nav) }
+            CompositionLocalProvider(LocalVeil provides remember { Animatable(0f) }) {
+                Box(Modifier.fillMaxSize().background(sazumi_paper)) { Screen(sazumi_screen, sazumi_nav) }
+            }
         }
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -64,6 +65,35 @@ fun Modifier.frost(sazumi_shift: Animatable<Float, AnimationVector1D>) = graphic
     val sazumi_blur = 22.dp.toPx() * sazumi_shift.value
     clip = sazumi_blur > 1f
     renderEffect = if (sazumi_blur > 1f) BlurEffect(sazumi_blur, sazumi_blur, TileMode.Clamp) else null
+}
+
+val LocalVeil = staticCompositionLocalOf<Animatable<Float, AnimationVector1D>> { Animatable(0f) }
+
+@Composable
+fun rememberShown(sazumi_close: () -> Unit): Pair<Animatable<Float, AnimationVector1D>, (() -> Unit) -> Unit> {
+    val sazumi_scope = rememberCoroutineScope()
+    val sazumi_veil = LocalVeil.current
+    val sazumi_shown = remember { Animatable(0f) }
+    val sazumi_gone = remember { booleanArrayOf(false) }
+    LaunchedEffect(Unit) {
+        launch { sazumi_veil.animateTo(1f, quick()) }
+        sazumi_shown.animateTo(1f, quick())
+    }
+    val sazumi_leave = { sazumi_after: () -> Unit ->
+        if (!sazumi_gone[0]) {
+            sazumi_gone[0] = true
+            sazumi_scope.launch {
+                coroutineScope {
+                    launch { sazumi_veil.animateTo(0f, tween(120)) }
+                    sazumi_shown.animateTo(0f, tween(120))
+                }
+                sazumi_close()
+                sazumi_after()
+            }
+        }
+    }
+    BackHandler { sazumi_leave {} }
+    return sazumi_shown to sazumi_leave
 }
 
 @Composable
@@ -119,25 +149,15 @@ fun FocusMenu(
 
 @Composable
 fun BoxScope.DropMenu(sazumi_choices: List<Choice>, sazumi_close: () -> Unit) {
-    val sazumi_scope = rememberCoroutineScope()
-    val sazumi_shift = remember { Animatable(0f) }
-    val sazumi_gone = remember { booleanArrayOf(false) }
-    LaunchedEffect(Unit) { sazumi_shift.animateTo(1f, quick()) }
-    fun leave(sazumi_after: () -> Unit) {
-        if (sazumi_gone[0]) return
-        sazumi_gone[0] = true
-        sazumi_scope.launch {
-            sazumi_shift.animateTo(0f, tween(120))
-            sazumi_close()
-            sazumi_after()
-        }
-    }
-    BackHandler { leave {} }
-    Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { leave {} })
+    val (sazumi_shift, sazumi_leave) = rememberShown(sazumi_close)
+    Box(
+        Modifier.matchParentSize().drawBehind { drawRect(sazumi_shade, alpha = sazumi_shift.value.coerceIn(0f, 1f)) }
+            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Close") { sazumi_leave {} },
+    )
     Box(Modifier.matchParentSize().safeDrawingPadding().center().padding(8.dp, 6.dp), Alignment.TopEnd) {
-        Box(Modifier.pop(sazumi_shift, 1f, 0f).border(1.dp, sazumi_line, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState())) {
+        Box(Modifier.pop(sazumi_shift, 1f, 0f).verticalScroll(rememberScrollState())) {
             Choices(sazumi_choices.map { sazumi_choice ->
-                Choice(sazumi_choice.sazumi_icon, sazumi_choice.sazumi_text, sazumi_choice.sazumi_danger) { leave(sazumi_choice.sazumi_action) }
+                Choice(sazumi_choice.sazumi_icon, sazumi_choice.sazumi_text, sazumi_choice.sazumi_danger) { sazumi_leave(sazumi_choice.sazumi_action) }
             })
         }
     }

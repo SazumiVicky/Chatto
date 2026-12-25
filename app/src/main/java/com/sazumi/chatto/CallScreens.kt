@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -239,7 +238,7 @@ fun CallsScreen(sazumi_nav: Nav) {
     val sazumi_scope = rememberCoroutineScope()
     var sazumi_clearing by remember { mutableStateOf(false) }
     var sazumi_held by remember { mutableStateOf<Held<Message>?>(null) }
-    val sazumi_shift = remember { Animatable(0f) }
+    val sazumi_shift = LocalVeil.current
     val sazumi_frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
 
     fun release(sazumi_after: () -> Unit = {}) {

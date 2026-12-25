@@ -135,7 +135,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     var sazumi_reply by rememberSaveable { mutableStateOf("") }
     var sazumi_menu by remember { mutableStateOf(false) }
     var sazumi_held by remember { mutableStateOf<Held<Message>?>(null) }
-    val sazumi_shift = remember { Animatable(0f) }
+    val sazumi_shift = LocalVeil.current
     val sazumi_frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var sazumi_doomed by remember { mutableStateOf<Message?>(null) }
     var sazumi_viewed by remember { mutableStateOf<Message?>(null) }
@@ -375,10 +375,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     if (sazumi_talk && sazumi_message.sazumi_text.isNotEmpty()) {
                         add(Choice(Icons.sazumi_copy, "Copy") { copy(sazumi_context, sazumi_message.sazumi_text); release() })
                     }
-                    add(Choice(Icons.sazumi_trash, "Delete", true) {
-                        sazumi_doomed = sazumi_message
-                        release()
-                    })
+                    add(Choice(Icons.sazumi_trash, "Delete", true) { release { sazumi_doomed = sazumi_message } })
                 },
                 { release() },
             ) {
