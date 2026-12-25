@@ -222,37 +222,43 @@ fun CallsScreen(sazumi_nav: Nav) {
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
     val sazumi_names = remember(sazumi_people) { sazumi_people.associateBy { it.sazumi_id } }
     val sazumi_parts = remember(sazumi_calls) { sazumi_calls.orEmpty().partition { daysAgo(it.sazumi_at) == 0 } }
-    Column(Modifier.fillMaxSize().background(sazumi_paper)) {
-        Box(
-            Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 20.dp, 16.dp).heightIn(min = 44.dp),
-            Alignment.CenterStart,
-        ) { Txt("Calls", sazumi_size = 26, sazumi_weight = 800, sazumi_spacing = -.03f) }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().sides(), contentPadding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
-            listOf("Today" to sazumi_parts.first, "Earlier" to sazumi_parts.second).forEach { (sazumi_name, sazumi_list) ->
-                if (sazumi_list.isNotEmpty()) item(sazumi_name) {
-                    Txt(sazumi_name, Modifier.center().padding(20.dp, if (sazumi_name == "Today") 0.dp else 12.dp, 20.dp, 4.dp), 14, 700, sazumi_quiet)
-                }
-                items(sazumi_list, { it.sazumi_id }) { sazumi_call ->
-                    val sazumi_person = sazumi_names[sazumi_call.sazumi_chat] ?: Person(sazumi_call.sazumi_chat)
-                    CallLogLine(sazumi_call, sazumi_person, sazumi_call.sazumi_sender == sazumi_engine.sazumi_me) {
-                        sazumi_nav.go("room:${sazumi_call.sazumi_chat}")
+    var sazumi_target by remember { mutableStateOf(Person("")) }
+    var sazumi_asking by remember { mutableStateOf(false) }
+    val sazumi_dial = rememberCall(sazumi_target.sazumi_id)
+    Box(Modifier.fillMaxSize().background(sazumi_paper)) {
+        Column(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 20.dp, 16.dp).heightIn(min = 44.dp),
+                Alignment.CenterStart,
+            ) { Txt("Calls", sazumi_size = 26, sazumi_weight = 800, sazumi_spacing = -.03f) }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().sides(), contentPadding = PaddingValues(top = 16.dp, bottom = 8.dp)) {
+                listOf("Today" to sazumi_parts.first, "Earlier" to sazumi_parts.second).forEach { (sazumi_name, sazumi_list) ->
+                    if (sazumi_list.isNotEmpty()) item(sazumi_name) {
+                        Txt(sazumi_name, Modifier.center().padding(20.dp, if (sazumi_name == "Today") 0.dp else 12.dp, 20.dp, 4.dp), 14, 700, sazumi_quiet)
+                    }
+                    items(sazumi_list, { it.sazumi_id }) { sazumi_call ->
+                        val sazumi_person = sazumi_names[sazumi_call.sazumi_chat] ?: Person(sazumi_call.sazumi_chat)
+                        CallLogLine(sazumi_call, sazumi_person, sazumi_call.sazumi_sender == sazumi_engine.sazumi_me, {
+                            sazumi_target = sazumi_person
+                            sazumi_asking = true
+                        }) { sazumi_nav.go("room:${sazumi_call.sazumi_chat}") }
                     }
                 }
+                if (sazumi_calls?.isEmpty() == true) item("empty") {
+                    Txt(
+                        "No calls yet. Open a chat and tap the phone to call a friend.",
+                        Modifier.fillMaxWidth().padding(20.dp, 40.dp), sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center,
+                    )
+                }
             }
-            if (sazumi_calls?.isEmpty() == true) item("empty") {
-                Txt(
-                    "No calls yet. Open a chat and tap the phone to call a friend.",
-                    Modifier.fillMaxWidth().padding(20.dp, 40.dp), sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center,
-                )
-            }
+            BottomBar(sazumi_nav, "calls")
         }
-        BottomBar(sazumi_nav, "calls")
+        if (sazumi_asking) AskCall(sazumi_target.sazumi_title, { sazumi_asking = false }, sazumi_dial)
     }
 }
 
 @Composable
-private fun CallLogLine(sazumi_call: Message, sazumi_person: Person, sazumi_own: Boolean, sazumi_open: () -> Unit) {
-    val sazumi_dial = rememberCall(sazumi_person.sazumi_id)
+private fun CallLogLine(sazumi_call: Message, sazumi_person: Person, sazumi_own: Boolean, sazumi_dial: () -> Unit, sazumi_open: () -> Unit) {
     val sazumi_ink = if (!sazumi_own && sazumi_call.sazumi_text == "Missed call") sazumi_wine else sazumi_quiet
     Row(
         Modifier.center().tap(sazumi_action = sazumi_open).heightIn(min = 70.dp).padding(20.dp, 6.dp, 8.dp, 6.dp),

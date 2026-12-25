@@ -52,6 +52,7 @@ data class Chat(
     val sazumi_state: Int = 2,
     val sazumi_muted: Boolean = false,
     val sazumi_at: Long = 0,
+    val sazumi_pinned: Boolean = false,
 ) {
     val sazumi_people get() = sazumi_members.split(',').filter { it.isNotEmpty() }
 
@@ -240,7 +241,7 @@ interface ChattoDao {
         LEFT JOIN Message m ON m.rowid=(SELECT x.rowid FROM Message x WHERE x.sazumi_chat=c.sazumi_id
             ORDER BY x.sazumi_at DESC, x.rowid DESC LIMIT 1)
         LEFT JOIN Person s ON s.sazumi_id=m.sazumi_sender
-        ORDER BY MAX(c.sazumi_at, COALESCE(m.sazumi_at, 0)) DESC
+        ORDER BY c.sazumi_pinned DESC, MAX(c.sazumi_at, COALESCE(m.sazumi_at, 0)) DESC
         """
     )
     fun watchChats(sazumi_me: String): Flow<List<ChatRow>>
@@ -503,7 +504,7 @@ interface ChattoDao {
         Upload::class, Trash::class, Story::class, StoryTarget::class, StoryView::class,
         SignalSession::class, SignalIdentity::class, SignalKey::class, SignalBase::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class ChattoDb : RoomDatabase() {

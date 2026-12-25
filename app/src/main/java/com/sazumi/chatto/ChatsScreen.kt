@@ -34,24 +34,30 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 private val sazumi_filters = listOf("All", "Unread", "Groups")
 private val sazumi_blush = Color(0xFFFFF0E9)
@@ -80,73 +86,139 @@ fun ChatsScreen(sazumi_nav: Nav) {
     var sazumi_fresh by rememberSaveable { mutableStateOf(true) }
     val sazumi_born = remember(sazumi_filter, sazumi_chats == null) { if (sazumi_fresh) SystemClock.uptimeMillis() else 0L }
     LaunchedEffect(sazumi_chats == null) { if (sazumi_chats != null) sazumi_fresh = false }
-
-    Column(Modifier.fillMaxSize().background(sazumi_paper)) {
-        Column(
-            Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 20.dp, 16.dp),
-            Arrangement.spacedBy(10.dp),
-        ) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                Txt("Chatto", Modifier.weight(1f), 26, 800, sazumi_spacing = -.03f, sazumi_lines = 1)
-                IconButton(Icons.sazumi_plus, "New chat", sazumi_size = 25.dp) { sazumi_nav.go("new") }
-                Avatar(
-                    sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_photo ?: "cat:sunrise", 44.dp, 14,
-                    Modifier.tap("Your profile") { sazumi_nav.go("profile") }, Color.White,
-                )
-            }
-            Field(
-                sazumi_query, "Search name or message", Modifier.fillMaxWidth(), "Search chats", 15,
-                sazumi_height = 46.dp, sazumi_fill = Color.White,
-                sazumi_keyboard = KeyboardOptions(imeAction = ImeAction.Search),
-                sazumi_start = { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(Icons.sazumi_search, 20.dp, sazumi_color = sazumi_quiet) } },
-                sazumi_end = if (sazumi_query.isEmpty()) null else ({
-                    IconButton(Icons.sazumi_close, "Clear search", sazumi_size = 18.dp, sazumi_color = sazumi_quiet) { sazumi_query = "" }
-                }),
-            ) { sazumi_query = it }
+    val sazumi_stories by remember { sazumi_dao.watchStories(System.currentTimeMillis() - sazumi_day) }.collectAsStateWithLifecycle(emptyList())
+    val sazumi_people by remember { sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
+    val sazumi_friends = remember(sazumi_stories, sazumi_people) { orderStories(sazumi_stories, sazumi_people, sazumi_me) }
+    val sazumi_rings = remember(sazumi_stories, sazumi_friends) {
+        sazumi_friends.associate { sazumi_person ->
+            sazumi_person.sazumi_id to sazumi_stories.any { it.sazumi_owner == sazumi_person.sazumi_id && !it.sazumi_seen }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().sides().imePadding()) {
-            item("update") { UpdateCard(Modifier.center().padding(20.dp, 16.dp, 20.dp, 0.dp)) }
-            item("stories") { StoryRow(sazumi_nav, sazumi_profile) }
-            item("filters") {
-                Filters(sazumi_filter) {
-                    sazumi_fresh = true
-                    sazumi_filter = it
-                }
-            }
-            itemsIndexed(sazumi_list, { _, sazumi_row -> sazumi_row.sazumi_chat.sazumi_id }) { sazumi_index, sazumi_row ->
-                val sazumi_id = sazumi_row.sazumi_chat.sazumi_id
-                val sazumi_enter = remember(sazumi_born) {
-                    Animatable(if (sazumi_index < 12 && SystemClock.uptimeMillis() - sazumi_born < 400) 0f else 1f)
-                }
-                LaunchedEffect(sazumi_enter) {
-                    if (sazumi_enter.value < 1f) sazumi_enter.animateTo(1f, tween(320, sazumi_index * 25, sazumi_smooth))
-                }
-                ChatLine(
-                    sazumi_row,
-                    sazumi_me,
-                    sazumi_id in sazumi_online,
-                    sazumi_typing.containsKey(sazumi_id),
-                    Modifier.animateItem(fadeInSpec = null, placementSpec = calm(), fadeOutSpec = quick()).graphicsLayer {
-                        alpha = sazumi_enter.value
-                        translationY = 16.dp.toPx() * (1f - sazumi_enter.value)
-                    },
-                ) { sazumi_nav.go("room:$sazumi_id") }
-            }
-            if (sazumi_chats != null && sazumi_list.isEmpty()) {
-                item("empty") {
-                    Txt(
-                        when {
-                            sazumi_search.isNotEmpty() -> "No chats match your search."
-                            sazumi_filter == 1 -> "You’re all caught up."
-                            sazumi_filter == 2 -> "No groups yet."
-                            else -> "No chats yet. Tap New chat to find a friend."
-                        },
-                        Modifier.fillMaxWidth().padding(20.dp, 40.dp), sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center,
+    }
+    val sazumi_scope = rememberCoroutineScope()
+    var sazumi_held by remember { mutableStateOf<Held<ChatRow>?>(null) }
+    var sazumi_doomed by remember { mutableStateOf<ChatRow?>(null) }
+    val sazumi_shift = remember { Animatable(0f) }
+    val sazumi_frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
+
+    fun release(sazumi_after: () -> Unit = {}) {
+        if (sazumi_shift.targetValue == 0f) return
+        sazumi_scope.launch {
+            sazumi_shift.animateTo(0f, quick())
+            sazumi_held = null
+            sazumi_after()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(sazumi_paper).onGloballyPositioned { sazumi_frame[0] = it }) {
+        Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
+            Column(
+                Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(20.dp, 6.dp, 20.dp, 16.dp),
+                Arrangement.spacedBy(10.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                    Txt("Chatto", Modifier.weight(1f), 26, 800, sazumi_spacing = -.03f, sazumi_lines = 1)
+                    IconButton(Icons.sazumi_plus, "New chat", sazumi_size = 25.dp) { sazumi_nav.go("new") }
+                    Avatar(
+                        sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_photo ?: "cat:sunrise", 44.dp, 14,
+                        Modifier.tap("Your profile") { sazumi_nav.go("profile") }, Color.White,
                     )
                 }
+                Field(
+                    sazumi_query, "Search name or message", Modifier.fillMaxWidth(), "Search chats", 15,
+                    sazumi_height = 46.dp, sazumi_fill = Color.White,
+                    sazumi_keyboard = KeyboardOptions(imeAction = ImeAction.Search),
+                    sazumi_start = { Box(Modifier.size(44.dp), Alignment.Center) { Glyph(Icons.sazumi_search, 20.dp, sazumi_color = sazumi_quiet) } },
+                    sazumi_end = if (sazumi_query.isEmpty()) null else ({
+                        IconButton(Icons.sazumi_close, "Clear search", sazumi_size = 18.dp, sazumi_color = sazumi_quiet) { sazumi_query = "" }
+                    }),
+                ) { sazumi_query = it }
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().sides().imePadding()) {
+                item("update") { UpdateCard(Modifier.center().padding(20.dp, 16.dp, 20.dp, 0.dp)) }
+                item("stories") { StoryRow(sazumi_nav, sazumi_profile, sazumi_stories, sazumi_friends) }
+                item("filters") {
+                    Filters(sazumi_filter) {
+                        sazumi_fresh = true
+                        sazumi_filter = it
+                    }
+                }
+                itemsIndexed(sazumi_list, { _, sazumi_row -> sazumi_row.sazumi_chat.sazumi_id }) { sazumi_index, sazumi_row ->
+                    val sazumi_id = sazumi_row.sazumi_chat.sazumi_id
+                    val sazumi_enter = remember(sazumi_born) {
+                        Animatable(if (sazumi_index < 12 && SystemClock.uptimeMillis() - sazumi_born < 400) 0f else 1f)
+                    }
+                    LaunchedEffect(sazumi_enter) {
+                        if (sazumi_enter.value < 1f) sazumi_enter.animateTo(1f, tween(320, sazumi_index * 25, sazumi_smooth))
+                    }
+                    ChatLine(
+                        sazumi_row,
+                        sazumi_me,
+                        sazumi_id in sazumi_online,
+                        sazumi_typing.containsKey(sazumi_id),
+                        sazumi_rings[sazumi_id],
+                        Modifier.animateItem(fadeInSpec = null, placementSpec = calm(), fadeOutSpec = quick()).graphicsLayer {
+                            alpha = if (sazumi_held?.sazumi_item?.sazumi_chat?.sazumi_id == sazumi_id) 0f else sazumi_enter.value
+                            translationY = 16.dp.toPx() * (1f - sazumi_enter.value)
+                        },
+                        { sazumi_place ->
+                            val sazumi_home = sazumi_frame[0]
+                            if (sazumi_held == null && sazumi_home?.isAttached == true && sazumi_place.isAttached) {
+                                sazumi_held = Held(sazumi_row, sazumi_home.localPositionOf(sazumi_place, Offset.Zero).round(), sazumi_place.size.width)
+                            }
+                        },
+                    ) { sazumi_nav.go("room:$sazumi_id") }
+                }
+                if (sazumi_chats != null && sazumi_list.isEmpty()) {
+                    item("empty") {
+                        Txt(
+                            when {
+                                sazumi_search.isNotEmpty() -> "No chats match your search."
+                                sazumi_filter == 1 -> "You’re all caught up."
+                                sazumi_filter == 2 -> "No groups yet."
+                                else -> "No chats yet. Tap New chat to find a friend."
+                            },
+                            Modifier.fillMaxWidth().padding(20.dp, 40.dp), sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+            BottomBar(sazumi_nav, "chats")
+        }
+        sazumi_held?.let { sazumi_holding ->
+            val sazumi_row = sazumi_holding.sazumi_item
+            val sazumi_id = sazumi_row.sazumi_chat.sazumi_id
+            val sazumi_pinned = sazumi_row.sazumi_chat.sazumi_pinned
+            FocusMenu(
+                sazumi_holding, false, sazumi_shift, null, null,
+                buildList {
+                    add(Choice(Icons.sazumi_pin, if (sazumi_pinned) "Unpin" else "Pin to top") {
+                        release { sazumi_engine.pin(sazumi_id, !sazumi_pinned) }
+                    })
+                    if (sazumi_row.sazumi_unread > 0 && sazumi_row.sazumi_chat.sazumi_state != Chat.sazumi_request) {
+                        add(Choice(Icons.sazumi_two, "Mark as read") { release { sazumi_engine.seen(sazumi_id) } })
+                    }
+                    add(Choice(Icons.sazumi_trash, "Delete chat", true) { release { sazumi_doomed = sazumi_row } })
+                },
+                { release() },
+            ) {
+                ChatLine(
+                    sazumi_row, sazumi_me, sazumi_id in sazumi_online, false, sazumi_rings[sazumi_id],
+                    Modifier.drawBehind {
+                        val sazumi_inset = 8.dp.toPx()
+                        drawRoundRect(Color.White, Offset(sazumi_inset, 0f), Size(size.width - 2 * sazumi_inset, size.height), CornerRadius(18.dp.toPx()))
+                    },
+                ) { release() }
             }
         }
-        BottomBar(sazumi_nav, "chats")
+        sazumi_doomed?.let { sazumi_row ->
+            val sazumi_leaving = sazumi_row.sazumi_chat.sazumi_group && sazumi_row.sazumi_chat.sazumi_state != Chat.sazumi_left
+            Ask(
+                "Delete this chat?",
+                if (sazumi_leaving) "You leave ${sazumi_row.sazumi_title} and all its messages are deleted from this phone. They can’t be brought back."
+                else "All messages with ${sazumi_row.sazumi_title} are deleted from this phone. They can’t be brought back.",
+                "Delete chat", sazumi_close = { sazumi_doomed = null },
+            ) { sazumi_engine.deleteChat(sazumi_row.sazumi_chat.sazumi_id) }
+        }
     }
 }
 
@@ -201,15 +273,12 @@ private fun Filters(sazumi_picked: Int, sazumi_pick: (Int) -> Unit) = Row(
 }
 
 @Composable
-private fun StoryRow(sazumi_nav: Nav, sazumi_profile: ProfileRow?) {
+private fun StoryRow(sazumi_nav: Nav, sazumi_profile: ProfileRow?, sazumi_stories: List<Story>, sazumi_friends: List<Person>) {
     val sazumi_engine = LocalEngine.current
     val sazumi_dao = sazumi_engine.sazumi_dao
     val sazumi_me = sazumi_engine.sazumi_me
     val sazumi_after = remember { System.currentTimeMillis() - sazumi_day }
-    val sazumi_stories by remember { sazumi_dao.watchStories(sazumi_after) }.collectAsStateWithLifecycle(emptyList())
-    val sazumi_people by remember { sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
     val sazumi_views by remember { sazumi_dao.watchViewTotal(sazumi_after) }.collectAsStateWithLifecycle(0)
-    val sazumi_friends = remember(sazumi_stories, sazumi_people) { orderStories(sazumi_stories, sazumi_people, sazumi_me) }
     LazyRow(
         Modifier.center().padding(top = 16.dp),
         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -274,9 +343,12 @@ private fun ChatLine(
     sazumi_me: String,
     sazumi_online: Boolean,
     sazumi_typing: Boolean,
+    sazumi_ring: Boolean?,
     sazumi_modifier: Modifier,
+    sazumi_hold: ((LayoutCoordinates) -> Unit)? = null,
     sazumi_action: () -> Unit,
 ) {
+    val sazumi_place = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val sazumi_chat = sazumi_row.sazumi_chat
     val sazumi_request = sazumi_chat.sazumi_state == Chat.sazumi_request
     val sazumi_type = sazumi_row.sazumi_last_type
@@ -297,17 +369,22 @@ private fun ChatLine(
     }
     val sazumi_unread = sazumi_row.sazumi_unread
     Row(
-        sazumi_modifier.center().tap(sazumi_action = sazumi_action).heightIn(min = 72.dp).padding(20.dp, 6.dp),
+        sazumi_modifier.center().onGloballyPositioned { sazumi_place[0] = it }.tap(
+            sazumi_hold = if (sazumi_hold == null) null else ({ sazumi_place[0]?.let(sazumi_hold) }),
+            sazumi_action = sazumi_action,
+        ).heightIn(min = 72.dp).padding(20.dp, 6.dp),
         Arrangement.spacedBy(13.dp),
         Alignment.CenterVertically,
     ) {
         Box(Modifier.size(50.dp)) {
-            Avatar(
-                sazumi_chat.sazumi_id, sazumi_row.sazumi_title,
-                if (sazumi_chat.sazumi_group) sazumi_chat.sazumi_photo.takeIf { sazumi_chat.sazumi_photo_local == 1 }.orEmpty()
-                else sazumi_row.sazumi_person_photo.orEmpty(),
-                50.dp, 16, sazumi_hidden = sazumi_request,
-            )
+            StoryRing(sazumi_ring, 50.dp) { sazumi_size ->
+                Avatar(
+                    sazumi_chat.sazumi_id, sazumi_row.sazumi_title,
+                    if (sazumi_chat.sazumi_group) sazumi_chat.sazumi_photo.takeIf { sazumi_chat.sazumi_photo_local == 1 }.orEmpty()
+                    else sazumi_row.sazumi_person_photo.orEmpty(),
+                    sazumi_size, 16, sazumi_hidden = sazumi_request,
+                )
+            }
             if (sazumi_online) OnlineDot(Modifier.align(Alignment.BottomEnd).semantics { contentDescription = "Online" })
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
@@ -327,12 +404,15 @@ private fun ChatLine(
                 shortOf(maxOf(sazumi_row.sazumi_last_at ?: 0, sazumi_chat.sazumi_at.takeIf { sazumi_row.sazumi_last_at == null } ?: 0)),
                 sazumi_size = 13, sazumi_color = sazumi_quiet, sazumi_lines = 1,
             )
-            if (sazumi_unread > 0) {
-                Box(
-                    Modifier.zoom(rememberPop(sazumi_unread, true)).heightIn(min = 20.dp).widthIn(min = 20.dp)
-                        .background(sazumi_berry, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
-                    Alignment.Center,
-                ) { Txt(if (sazumi_unread > 99) "99+" else "$sazumi_unread", sazumi_size = 12, sazumi_weight = 700, sazumi_color = Color.White, sazumi_lines = 1) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (sazumi_chat.sazumi_pinned) Glyph(Icons.sazumi_pin, 17.dp, Modifier.semantics { contentDescription = "Pinned" }, sazumi_quiet)
+                if (sazumi_unread > 0) {
+                    Box(
+                        Modifier.zoom(rememberPop(sazumi_unread, true)).heightIn(min = 20.dp).widthIn(min = 20.dp)
+                            .background(sazumi_berry, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
+                        Alignment.Center,
+                    ) { Txt(if (sazumi_unread > 99) "99+" else "$sazumi_unread", sazumi_size = 12, sazumi_weight = 700, sazumi_color = Color.White, sazumi_lines = 1) }
+                }
             }
         }
     }

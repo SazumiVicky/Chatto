@@ -79,9 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -123,6 +121,8 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_loves by remember { sazumi_dao.watchLoves(sazumi_id) }.collectAsStateWithLifecycle(emptyList())
     val sazumi_online by sazumi_engine.sazumi_online.collectAsStateWithLifecycle()
     val sazumi_typing by sazumi_engine.sazumi_typing.collectAsStateWithLifecycle()
+    val sazumi_stories by remember { sazumi_dao.watchStories(System.currentTimeMillis() - sazumi_day) }.collectAsStateWithLifecycle(emptyList())
+    val sazumi_ring = sazumi_stories.filter { it.sazumi_owner == sazumi_id }.takeIf { it.isNotEmpty() }?.any { !it.sazumi_seen }
     val sazumi_names = remember(sazumi_people) { sazumi_people.associateBy { it.sazumi_id } }
     val sazumi_person = sazumi_names[sazumi_id]
     val sazumi_list = sazumi_messages.orEmpty()
@@ -136,7 +136,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_state = rememberLazyListState()
     var sazumi_reply by rememberSaveable { mutableStateOf("") }
     var sazumi_menu by remember { mutableStateOf(false) }
-    var sazumi_held by remember { mutableStateOf<Held?>(null) }
+    var sazumi_held by remember { mutableStateOf<Held<Message>?>(null) }
     val sazumi_shift = remember { Animatable(0f) }
     val sazumi_frame = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var sazumi_doomed by remember { mutableStateOf<Message?>(null) }
@@ -185,7 +185,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
 
     fun open(sazumi_message: Message) {
         when {
-            sazumi_message.sazumi_type == "call" -> if (sazumi_can_call) sazumi_dial()
+            sazumi_message.sazumi_type == "call" -> if (sazumi_can_call) sazumi_ask = "call"
             sazumi_message.sazumi_local != 1 -> Unit
             sazumi_message.sazumi_once -> if (sazumi_message.sazumi_sender != sazumi_me) {
                 sazumi_player.stop()
@@ -201,11 +201,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     AskNotifications(sazumi_list.any { it.sazumi_sender == sazumi_me && it.sazumi_type != "notice" })
 
     Box(Modifier.fillMaxSize().background(sazumi_pale).onGloballyPositioned { sazumi_frame[0] = it }) {
-        Column(Modifier.fillMaxSize().graphicsLayer {
-            val sazumi_blur = 22.dp.toPx() * sazumi_shift.value
-            clip = sazumi_blur > 1f
-            renderEffect = if (sazumi_blur > 1f) BlurEffect(sazumi_blur, sazumi_blur, TileMode.Clamp) else null
-        }) {
+        Column(Modifier.fillMaxSize().frost(sazumi_shift)) {
             Row(
                 Modifier.fillMaxWidth().background(sazumi_top).statusBarsPadding().sides().center().padding(4.dp, 4.dp, 6.dp, 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -218,12 +214,12 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                     Arrangement.spacedBy(11.dp),
                     Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.size(42.dp)) {
+                    StoryRing(sazumi_ring, 42.dp) { sazumi_size ->
                         Avatar(
                             sazumi_id, sazumi_title,
                             if (sazumi_chat?.sazumi_group == true) sazumi_chat?.sazumi_photo?.takeIf { sazumi_chat?.sazumi_photo_local == 1 }.orEmpty()
                             else sazumi_person?.sazumi_photo.orEmpty(),
-                            42.dp, 14, sazumi_color = Color.White, sazumi_hidden = sazumi_chat?.sazumi_state == Chat.sazumi_request,
+                            sazumi_size, 14, sazumi_color = Color.White, sazumi_hidden = sazumi_chat?.sazumi_state == Chat.sazumi_request,
                         )
                     }
                     Column(Modifier.weight(1f)) {
@@ -240,7 +236,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         if (sazumi_note.isNotEmpty()) Txt(sazumi_note, sazumi_size = 13, sazumi_weight = 600, sazumi_line_height = 1.3f, sazumi_lines = 1)
                     }
                 }
-                if (sazumi_can_call) IconButton(Icons.sazumi_phone, "Call $sazumi_title", sazumi_action = sazumi_dial)
+                if (sazumi_can_call) IconButton(Icons.sazumi_phone, "Call $sazumi_title") { sazumi_ask = "call" }
                 IconButton(Icons.sazumi_more, "More options") { sazumi_menu = true }
             }
             LazyColumn(
@@ -270,7 +266,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                                 quoteOf(sazumi_message, sazumi_by_id, sazumi_names, sazumi_me),
                                 sazumi_loves_by[sazumi_message.sazumi_id].orEmpty(),
                                 sazumi_me, sazumi_player, sazumi_chat?.sazumi_state == Chat.sazumi_request,
-                                sazumi_moving.remove(sazumi_message.sazumi_id), sazumi_held?.sazumi_message?.sazumi_id == sazumi_message.sazumi_id,
+                                sazumi_moving.remove(sazumi_message.sazumi_id), sazumi_held?.sazumi_item?.sazumi_id ==sazumi_message.sazumi_id,
                                 { sazumi_place ->
                                     val sazumi_room = sazumi_frame[0]
                                     if (sazumi_held == null && sazumi_room?.isAttached == true && sazumi_place.isAttached) {
@@ -336,7 +332,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
         }
         if (sazumi_menu) RoomMenu(sazumi_id, sazumi_chat, sazumi_person, sazumi_nav, { sazumi_menu = false }) { sazumi_ask = it }
         sazumi_held?.let { sazumi_holding ->
-            val sazumi_message = sazumi_by_id[sazumi_holding.sazumi_message.sazumi_id] ?: sazumi_holding.sazumi_message
+            val sazumi_message = sazumi_by_id[sazumi_holding.sazumi_item.sazumi_id] ?: sazumi_holding.sazumi_item
             val sazumi_own = sazumi_message.sazumi_sender == sazumi_me
             val sazumi_mark = sazumi_loves_by[sazumi_message.sazumi_id]?.firstOrNull { it.sazumi_person == sazumi_me }?.sazumi_emoji?.ifEmpty { "❤️" }
             val sazumi_talk = sazumi_message.sazumi_type != "call" && sazumi_message.sazumi_type != "gone"
@@ -407,6 +403,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                 }
             }
         }
+        if (sazumi_ask == "call") AskCall(sazumi_title, { sazumi_ask = "" }, sazumi_dial)
         if (sazumi_ask == "clear") {
             Ask("Clear this chat?", "All messages here are deleted from this phone. They can’t be brought back.", "Clear chat", sazumi_close = { sazumi_ask = "" }) {
                 sazumi_player.stop()
@@ -578,7 +575,7 @@ private fun BubbleBody(
                         VideoCover(sazumi_info, sazumi_frame)
                         PlayDisc()
                     } else {
-                        AsyncImage(sazumi_info, "Photo", sazumi_frame, contentScale = ContentScale.Crop)
+                        AsyncImage(sazumi_info, "Photo", sazumi_frame.background(Color.Black), contentScale = ContentScale.Fit)
                     }
                 } else {
                     Box(sazumi_frame.padding(16.dp), Alignment.Center) {
@@ -657,8 +654,8 @@ private fun BubbleBody(
 private fun VideoCover(sazumi_info: SealedInfo, sazumi_modifier: Modifier) {
     val sazumi_engine = LocalEngine.current
     val sazumi_cover by produceState<Bitmap?>(null, sazumi_info) { value = withContext(Dispatchers.IO) { Media.frame(sazumi_engine, sazumi_info) } }
-    Box(sazumi_modifier.background(sazumi_plum)) {
-        sazumi_cover?.let { Image(it.asImageBitmap(), "Video", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    Box(sazumi_modifier.background(Color.Black)) {
+        sazumi_cover?.let { Image(it.asImageBitmap(), "Video", Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
     }
 }
 

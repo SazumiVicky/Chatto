@@ -59,7 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val sazumi_night = Color(0xFF1E1310)
+private val sazumi_night = Color.Black
 private val sazumi_mist = Color(0x33FFFFFF)
 private val sazumi_light = Color(0xFFF2E4DD)
 
@@ -73,7 +73,7 @@ fun MediaPreview(sazumi_uri: Uri, sazumi_close: () -> Unit, sazumi_send: (Boolea
     BackHandler(onBack = sazumi_close)
     Column(Modifier.fillMaxSize().background(sazumi_night).block().safeDrawingPadding()) {
         IconButton(Icons.sazumi_close, "Cancel", Modifier.padding(6.dp), sazumi_color = Color.White, sazumi_action = sazumi_close)
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
             if (sazumi_video) {
                 Movie({ it.setDataSource(sazumi_context, sazumi_uri) }, Modifier.fillMaxSize())
             } else {
@@ -149,7 +149,7 @@ fun OnceViewer(sazumi_message: Message, sazumi_close: () -> Unit) {
                 Txt("View once", sazumi_weight = 700, sazumi_color = Color.White, sazumi_lines = 1)
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), Alignment.Center) {
+        Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
             val sazumi_bytes = sazumi_plain
             when {
                 sazumi_failed -> Txt("This can’t be opened anymore.", sazumi_weight = 600, sazumi_color = Color.White, sazumi_align = TextAlign.Center)

@@ -345,7 +345,11 @@ fun BlockedScreen(sazumi_nav: Nav) {
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(null)
     var sazumi_problem by remember { mutableStateOf("") }
     val sazumi_blocked = sazumi_people.orEmpty().filter { it.sazumi_blocked }
-    Page("Blocked people", { sazumi_nav.back() }, "They can’t send you messages or stories.") {
+    Page("Blocked people", { sazumi_nav.back() }) {
+        Txt(
+            "They can’t send you messages or stories.", Modifier.fillMaxWidth().padding(bottom = 18.dp),
+            sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center,
+        )
         if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(bottom = 10.dp), 14, 600, sazumi_wine)
         if (sazumi_people != null && sazumi_blocked.isEmpty()) {
             Txt("You haven’t blocked anyone.", Modifier.fillMaxWidth().padding(vertical = 40.dp), sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center)

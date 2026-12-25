@@ -1059,6 +1059,10 @@ class Engine(private val sazumi_app: Application) {
         tx { sazumi_dao.chat(sazumi_chat)?.let { sazumi_dao.updateChat(it.copy(sazumi_muted = sazumi_on)) } }
     }
 
+    fun pin(sazumi_chat: String, sazumi_on: Boolean) = act {
+        tx { sazumi_dao.chat(sazumi_chat)?.let { sazumi_dao.updateChat(it.copy(sazumi_pinned = sazumi_on)) } }
+    }
+
     suspend fun addFriend(sazumi_row: PersonRow) = withContext(Dispatchers.IO) {
         tx {
             sazumi_dao.addPerson(Person(sazumi_row.sazumi_id))
@@ -1088,7 +1092,10 @@ class Engine(private val sazumi_app: Application) {
         seen(sazumi_chat)
     }
 
-    fun deleteChat(sazumi_chat: String) = act { tx { dropChat(sazumi_chat) } }
+    fun deleteChat(sazumi_chat: String) = act {
+        tx { dropChat(sazumi_chat) }
+        flush()
+    }
 
     private fun dropChat(sazumi_chat: String) {
         val sazumi_row = sazumi_dao.chat(sazumi_chat) ?: return

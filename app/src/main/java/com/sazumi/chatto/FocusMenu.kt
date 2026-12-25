@@ -34,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -44,15 +46,21 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
-class Held(val sazumi_message: Message, val sazumi_place: IntOffset, val sazumi_width: Int)
+class Held<T>(val sazumi_item: T, val sazumi_place: IntOffset, val sazumi_width: Int)
 
 class Choice(val sazumi_icon: ImageVector, val sazumi_text: String, val sazumi_danger: Boolean = false, val sazumi_action: () -> Unit)
 
 private val sazumi_shade = if (Build.VERSION.SDK_INT >= 31) Color(0x1A3A2620) else Color(0x803A2620)
 
+fun Modifier.frost(sazumi_shift: Animatable<Float, AnimationVector1D>) = graphicsLayer {
+    val sazumi_blur = 22.dp.toPx() * sazumi_shift.value
+    clip = sazumi_blur > 1f
+    renderEffect = if (sazumi_blur > 1f) BlurEffect(sazumi_blur, sazumi_blur, TileMode.Clamp) else null
+}
+
 @Composable
 fun FocusMenu(
-    sazumi_held: Held,
+    sazumi_held: Held<*>,
     sazumi_own: Boolean,
     sazumi_shift: Animatable<Float, AnimationVector1D>,
     sazumi_mark: String?,

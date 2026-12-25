@@ -13,6 +13,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -179,6 +179,7 @@ fun Modifier.tap(
     sazumi_enabled: Boolean = true,
     sazumi_role: Role = Role.Button,
     sazumi_state: String? = null,
+    sazumi_hold: (() -> Unit)? = null,
     sazumi_action: () -> Unit,
 ): Modifier {
     val sazumi_touch = remember { MutableInteractionSource() }
@@ -188,7 +189,10 @@ fun Modifier.tap(
         scaleX = sazumi_scale.value
         scaleY = sazumi_scale.value
     }
-        .clickable(sazumi_touch, null, sazumi_enabled, role = sazumi_role, onClick = sazumi_action)
+        .combinedClickable(
+            interactionSource = sazumi_touch, indication = null, enabled = sazumi_enabled, role = sazumi_role,
+            onLongClickLabel = if (sazumi_hold == null) null else "More options", onLongClick = sazumi_hold, onClick = sazumi_action,
+        )
         .semantics {
             if (sazumi_label != null) contentDescription = sazumi_label
             if (sazumi_state != null) stateDescription = sazumi_state
@@ -302,7 +306,9 @@ object Icons {
     val sazumi_block = icon(circle(12f, 12f, 8.5f), "M6 6L18 18")
     val sazumi_leave = icon("M14 4H7A2 2 0 0 0 5 6V18A2 2 0 0 0 7 20H14M10 12H20.500M16.500 8L20.500 12L16.500 16")
     val sazumi_lock = icon("M7 10.500H17A2 2 0 0 1 19 12.500V18A2 2 0 0 1 17 20H7A2 2 0 0 1 5 18V12.500A2 2 0 0 1 7 10.500Z", "M8 10.500V8A4 4 0 0 1 16 8V10.500")
-    val sazumi_shield = icon("M12 3L19.500 6V11.500C19.500 16 16.500 19.300 12 21C7.500 19.300 4.500 16 4.500 11.500V6Z", "M8.500 12L11 14.500L15.500 9.500")
+    val sazumi_verified = icon(circle(12f, 12f, 8.5f), "M8.300 12.200L11 14.800L15.700 9.500")
+    val sazumi_pin = icon("M9 4H15L14.200 10L17.500 13V15H6.500V13L9.800 10ZM12 15V20.500")
+    val sazumi_torch = icon("M7 3.500H17V6.500L14.500 10V20.500H9.500V10L7 6.500ZM7 6.500H17M12 12.500V14.500")
     val sazumi_down = icon("M12 4V14.500M7.500 10.500L12 15L16.500 10.500M5 19.500H19")
 }
 
@@ -322,38 +328,9 @@ fun IconButton(
     Glyph(sazumi_icon, sazumi_size, sazumi_color = sazumi_color)
 }
 
-private val sazumi_emojis = mapOf(
-    "👍" to R.drawable.emoji_1f44d,
-    "❤" to R.drawable.emoji_2764,
-    "😂" to R.drawable.emoji_1f602,
-    "😮" to R.drawable.emoji_1f62e,
-    "😢" to R.drawable.emoji_1f622,
-    "🙏" to R.drawable.emoji_1f64f,
-    "🎉" to R.drawable.emoji_1f389,
-    "🔥" to R.drawable.emoji_1f525,
-    "🥰" to R.drawable.emoji_1f970,
-    "😍" to R.drawable.emoji_1f60d,
-    "😭" to R.drawable.emoji_1f62d,
-    "😡" to R.drawable.emoji_1f621,
-    "👏" to R.drawable.emoji_1f44f,
-    "💯" to R.drawable.emoji_1f4af,
-    "🤔" to R.drawable.emoji_1f914,
-    "😴" to R.drawable.emoji_1f634,
-    "😎" to R.drawable.emoji_1f60e,
-    "🤝" to R.drawable.emoji_1f91d,
-    "👀" to R.drawable.emoji_1f440,
-    "✨" to R.drawable.emoji_2728,
-    "💔" to R.drawable.emoji_1f494,
-    "🤣" to R.drawable.emoji_1f923,
-    "😘" to R.drawable.emoji_1f618,
-    "🐱" to R.drawable.emoji_1f431,
-)
-
 @Composable
-fun Emoji(sazumi_text: String, sazumi_size: Dp) {
-    val sazumi_art = sazumi_emojis[sazumi_text.removeSuffix("\uFE0F")]
-    if (sazumi_art != null) Image(painterResource(sazumi_art), null, Modifier.size(sazumi_size)) else Txt(sazumi_text, sazumi_lines = 1)
-}
+fun Emoji(sazumi_text: String, sazumi_size: Dp) =
+    BasicText(sazumi_text, style = TextStyle(fontSize = with(LocalDensity.current) { sazumi_size.toSp() }), maxLines = 1)
 
 private fun ImageVector.Builder.shape(sazumi_path: String, sazumi_fill: Color?, sazumi_width: Float = 0f, sazumi_stroke: Color? = sazumi_fill) = addPath(
     nodes(sazumi_path),
@@ -679,6 +656,21 @@ fun Ring(sazumi_color: Color, sazumi_size: Dp, sazumi_content: @Composable BoxSc
     Alignment.Center,
     content = sazumi_content,
 )
+
+@Composable
+fun StoryRing(sazumi_new: Boolean?, sazumi_size: Dp, sazumi_face: @Composable (Dp) -> Unit) {
+    if (sazumi_new == null) sazumi_face(sazumi_size)
+    else Ring(if (sazumi_new) sazumi_ring_new else sazumi_ring_off, sazumi_size) { sazumi_face(sazumi_size - 9.dp) }
+}
+
+@Composable
+fun BoxScope.AskCall(sazumi_name: String, sazumi_close: () -> Unit, sazumi_action: () -> Unit) = Sheet(sazumi_close) { sazumi_leave ->
+    Txt("Call $sazumi_name?", sazumi_size = 21, sazumi_weight = 800, sazumi_spacing = -.02f)
+    Txt("Their phone rings as soon as you tap Call.", Modifier.padding(top = 8.dp, bottom = 18.dp), sazumi_color = sazumi_quiet)
+    MainButton("Call", sazumi_icon = Icons.sazumi_phone) { sazumi_leave(sazumi_action) }
+    Spacer(Modifier.height(8.dp))
+    SoftButton("Cancel", sazumi_color = sazumi_plum, sazumi_fill = Color.White) { sazumi_leave {} }
+}
 
 @Composable
 fun PersonLine(

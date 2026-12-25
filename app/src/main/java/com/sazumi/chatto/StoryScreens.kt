@@ -8,6 +8,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -71,6 +73,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -102,7 +105,7 @@ private fun inkOf(sazumi_story: Story) =
     if (sazumi_story.sazumi_kind == "photo") Color.White else sazumi_paints[sazumi_story.sazumi_color.coerceIn(0, 4)].sazumi_ink
 
 @Composable
-private fun LightBars(sazumi_light: Boolean) {
+fun LightBars(sazumi_light: Boolean) {
     val sazumi_window = LocalActivity.current?.window ?: return
     DisposableEffect(sazumi_light) {
         val sazumi_bars = WindowCompat.getInsetsController(sazumi_window, sazumi_window.decorView)
@@ -123,7 +126,7 @@ private fun StoryPicture(sazumi_story: Story, sazumi_caption: Modifier, sazumi_t
             alpha = .2f + .8f * sazumi_enter.value
             scaleX = 1.04f - .04f * sazumi_enter.value
             scaleY = scaleX
-        }.background(if (sazumi_photo) sazumi_plum else sazumi_paint.sazumi_fill),
+        }.background(if (sazumi_photo) Color.Black else sazumi_paint.sazumi_fill),
     ) {
         if (sazumi_story.sazumi_local != 1) {
             Txt(
@@ -131,8 +134,8 @@ private fun StoryPicture(sazumi_story: Story, sazumi_caption: Modifier, sazumi_t
                 Modifier.align(Alignment.Center).padding(34.dp), 17, 700, inkOf(sazumi_story), sazumi_align = TextAlign.Center,
             )
         } else if (sazumi_photo) {
-            AsyncImage(sazumi_info, "Photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Box(Modifier.fillMaxSize().background(Color(0x403A2620)))
+            AsyncImage(sazumi_info, "Photo", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            Box(Modifier.fillMaxSize().background(Color(0x40000000)))
             Box(sazumi_caption.fillMaxSize()) {
                 Txt(
                     sazumi_story.sazumi_text, Modifier.align(Alignment.BottomCenter).widthIn(max = 600.dp).padding(horizontal = 32.dp),
@@ -468,6 +471,45 @@ fun MyStoryScreen(sazumi_nav: Nav) {
 }
 
 @Composable
+private fun Audience(sazumi_picked: Int, sazumi_all: Int, sazumi_close: Int, sazumi_choose: () -> Unit, sazumi_pick: (Int) -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp, 16.dp, 6.dp)) {
+        Txt("Who can see it", Modifier.padding(start = 4.dp, bottom = 8.dp), 14, 700, sazumi_quiet)
+        val sazumi_slide = animateFloatAsState(sazumi_picked.toFloat(), calm(), label = "audience")
+        Row(
+            Modifier.fillMaxWidth().background(sazumi_field, RoundedCornerShape(16.dp)).padding(4.dp).drawBehind {
+                val sazumi_part = size.width / 3
+                drawRoundRect(
+                    sazumi_berry, Offset(sazumi_part * sazumi_slide.value, 0f), Size(sazumi_part, size.height), CornerRadius(12.dp.toPx()),
+                )
+            },
+        ) {
+            listOf("All friends", "Close friends", "Only me").forEachIndexed { sazumi_index, sazumi_name ->
+                val sazumi_on = sazumi_index == sazumi_picked
+                val sazumi_ink by animateColorAsState(if (sazumi_on) Color.White else sazumi_plum, quick(), label = "ink")
+                Box(
+                    Modifier.weight(1f).tap(sazumi_role = Role.RadioButton, sazumi_state = if (sazumi_on) "Selected" else null) { sazumi_pick(sazumi_index) }
+                        .heightIn(min = 44.dp).padding(horizontal = 4.dp),
+                    Alignment.Center,
+                ) { Txt(sazumi_name, sazumi_size = 14, sazumi_weight = 700, sazumi_color = sazumi_ink, sazumi_align = TextAlign.Center, sazumi_lines = 1) }
+            }
+        }
+        Row(
+            (if (sazumi_picked == 1) Modifier.tap(sazumi_action = sazumi_choose) else Modifier).fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 4.dp),
+            Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+        ) {
+            val sazumi_count = if (sazumi_picked == 1) sazumi_close else sazumi_all
+            Txt(
+                if (sazumi_picked == 2) "Nobody else can see it" else if (sazumi_count == 1) "1 friend can see it" else "$sazumi_count friends can see it",
+                Modifier.weight(1f), 14, sazumi_color = sazumi_quiet,
+            )
+            if (sazumi_picked == 1) {
+                Txt("Choose", sazumi_size = 14, sazumi_weight = 700, sazumi_color = sazumi_berry)
+                Glyph(Icons.sazumi_next, 16.dp, sazumi_color = sazumi_berry)
+            }
+        }
+    }
+
+@Composable
 fun AddStoryScreen(sazumi_nav: Nav) {
     val sazumi_engine = LocalEngine.current
     val sazumi_context = LocalContext.current
@@ -479,7 +521,8 @@ fun AddStoryScreen(sazumi_nav: Nav) {
     var sazumi_busy by remember { mutableStateOf(false) }
     var sazumi_problem by remember { mutableStateOf("") }
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
-    val sazumi_close_count = sazumi_people.count { it.sazumi_close && it.sazumi_state == Person.sazumi_friend && !it.sazumi_blocked }
+    val sazumi_friends = sazumi_people.filter { it.sazumi_state == Person.sazumi_friend && !it.sazumi_blocked }
+    val sazumi_close_count = sazumi_friends.count { it.sazumi_close }
     val sazumi_picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { sazumi_uri ->
         if (sazumi_uri != null) sazumi_scope.launch {
             val sazumi_new = withContext(Dispatchers.IO) { Media.compress(sazumi_context, sazumi_uri, 1600) }
@@ -501,9 +544,9 @@ fun AddStoryScreen(sazumi_nav: Nav) {
             IconButton(Icons.sazumi_close, "Close") { sazumi_nav.back() }
             Txt("New story", Modifier.weight(1f).padding(end = 44.dp), 18, 700, sazumi_align = TextAlign.Center)
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(sazumi_fill)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(if (sazumi_photo) Color.Black else sazumi_fill)) {
             val sazumi_size = if (sazumi_photo) 20 else if (maxHeight < 260.dp) 24 else 36
-            if (sazumi_photo) AsyncImage(sazumi_picture, "Your photo", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (sazumi_photo) AsyncImage(sazumi_picture, "Your photo", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             val sazumi_style = styleOf(sazumi_size, 800, sazumi_ink, 1.18f, -.03f, TextAlign.Center)
             BasicTextField(
                 sazumi_text,
@@ -552,22 +595,7 @@ fun AddStoryScreen(sazumi_nav: Nav) {
                 Alignment.Center,
             ) { Glyph(Icons.sazumi_picture, 22.dp, sazumi_color = sazumi_berry) }
         }
-        Row(
-            Modifier.fillMaxWidth().tap { sazumi_audience = (sazumi_audience + 1) % 3 }.heightIn(min = 50.dp).padding(horizontal = 20.dp),
-            Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-        ) {
-            Txt("Who can see it", Modifier.weight(1f), sazumi_weight = 600)
-            Txt(listOf("All friends", "Close friends", "Only me")[sazumi_audience], sazumi_weight = 700, sazumi_color = sazumi_berry)
-        }
-        if (sazumi_audience == 1) {
-            Row(
-                Modifier.fillMaxWidth().tap { sazumi_nav.go("close") }.heightIn(min = 50.dp).padding(horizontal = 20.dp),
-                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
-            ) {
-                Txt("Choose close friends", Modifier.weight(1f), sazumi_weight = 600)
-                Txt("$sazumi_close_count", sazumi_weight = 700, sazumi_color = sazumi_berry)
-            }
-        }
+        Audience(sazumi_audience, sazumi_friends.size, sazumi_close_count, { sazumi_nav.go("close") }) { sazumi_audience = it }
         if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, Modifier.padding(20.dp, 0.dp, 20.dp, 6.dp), 15, 600, sazumi_wine)
         MainButton(
             "Share story", Modifier.padding(horizontal = 20.dp),

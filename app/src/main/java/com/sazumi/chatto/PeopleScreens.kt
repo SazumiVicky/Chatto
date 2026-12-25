@@ -1,6 +1,5 @@
 package com.sazumi.chatto
 
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -52,24 +51,17 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
 import com.google.zxing.EncodeHintType
-import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.BitMatrix
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.signal.libsignal.protocol.fingerprint.Fingerprint
-import java.io.File
 
 @Composable
 fun NewChatScreen(sazumi_nav: Nav) {
@@ -313,6 +305,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_chat by remember { sazumi_engine.sazumi_dao.watchChat(sazumi_id) }.collectAsStateWithLifecycle(null)
     val sazumi_online by sazumi_engine.sazumi_online.collectAsStateWithLifecycle()
     val sazumi_dial = rememberCall(sazumi_id)
+    var sazumi_calling by remember { mutableStateOf(false) }
     var sazumi_asking by remember { mutableStateOf(false) }
     var sazumi_problem by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { sazumi_engine.refreshPerson(sazumi_id) }
@@ -342,7 +335,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
             if (!sazumi_person.sazumi_blocked && sazumi_friend) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     RoundAction(Icons.sazumi_chats, "Message", Modifier.weight(1f)) { write() }
-                    RoundAction(Icons.sazumi_phone, "Call", Modifier.weight(1f), sazumi_dial)
+                    RoundAction(Icons.sazumi_phone, "Call", Modifier.weight(1f)) { sazumi_calling = true }
                     sazumi_chat?.let { sazumi_row ->
                         RoundAction(
                             if (sazumi_row.sazumi_muted) Icons.sazumi_bell_off else Icons.sazumi_bell,
@@ -358,7 +351,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
                 Txt(sazumi_person.sazumi_about, Modifier.padding(top = 3.dp, bottom = 13.dp), 16)
             }
             Card {
-                SettingRow({ sazumi_nav.go("code:$sazumi_id") }, sazumi_text = "Verify security code", sazumi_icon = Icons.sazumi_shield, sazumi_divider = sazumi_friend) {
+                SettingRow({ sazumi_nav.go("code:$sazumi_id") }, sazumi_text = "Verify security code", sazumi_icon = Icons.sazumi_verified,sazumi_divider = sazumi_friend) {
                     Txt(if (sazumi_person.sazumi_verified) "Verified" else "Not verified", sazumi_color = sazumi_quiet)
                 }
                 if (sazumi_friend) Switch(Icons.sazumi_heart, "Close friend", sazumi_person.sazumi_close, false) { sazumi_engine.setClose(sazumi_id, it) }
@@ -372,6 +365,7 @@ fun PersonScreen(sazumi_id: String, sazumi_nav: Nav) {
             }, sazumi_text = if (sazumi_person.sazumi_blocked) "Unblock" else "Block", sazumi_color = sazumi_wine, sazumi_icon = Icons.sazumi_block, sazumi_divider = false) }
             if (sazumi_problem.isNotEmpty()) Txt(sazumi_problem, sazumi_size = 14, sazumi_weight = 600, sazumi_color = sazumi_wine)
         }
+        if (sazumi_calling) AskCall(sazumi_person.sazumi_title, { sazumi_calling = false }, sazumi_dial)
         if (sazumi_asking) {
             Ask(
                 "Block ${sazumi_person.sazumi_title}?", "They can’t send you messages or stories. They won’t be told.", "Block",
@@ -402,25 +396,28 @@ fun CloseFriendsScreen(sazumi_nav: Nav) {
     }
 }
 
-private fun readCode(sazumi_bitmap: Bitmap): ByteArray? = runCatching {
-    val sazumi_pixels = IntArray(sazumi_bitmap.width * sazumi_bitmap.height)
-    sazumi_bitmap.getPixels(sazumi_pixels, 0, sazumi_bitmap.width, 0, 0, sazumi_bitmap.width, sazumi_bitmap.height)
-    val sazumi_source = RGBLuminanceSource(sazumi_bitmap.width, sazumi_bitmap.height, sazumi_pixels)
-    toBytes(QRCodeReader().decode(BinaryBitmap(HybridBinarizer(sazumi_source)), mapOf(DecodeHintType.TRY_HARDER to true)).text)
-}.getOrNull()
+@Composable
+fun BothFaces(sazumi_id: String, sazumi_name: String, sazumi_photo: String) {
+    val sazumi_engine = LocalEngine.current
+    val sazumi_profile by remember { sazumi_engine.watchProfile() }.collectAsStateWithLifecycle(null)
+    Box(Modifier.size(83.dp, 50.dp)) {
+        Avatar(
+            sazumi_engine.sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_photo.orEmpty(), 44.dp, 15,
+            Modifier.align(Alignment.CenterStart), sazumi_peach,
+        )
+        Box(Modifier.align(Alignment.CenterEnd).background(Color.White, CircleShape).padding(3.dp)) {
+            Avatar(sazumi_id, sazumi_name, sazumi_photo, 44.dp, 15)
+        }
+    }
+}
 
 @Composable
 fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_engine = LocalEngine.current
-    val sazumi_context = LocalContext.current
-    val sazumi_scope = rememberCoroutineScope()
     val sazumi_people by remember { sazumi_engine.sazumi_dao.watchPeople() }.collectAsStateWithLifecycle(emptyList())
     val sazumi_person = sazumi_people.firstOrNull { it.sazumi_id == sazumi_id }
     var sazumi_code by remember { mutableStateOf<Fingerprint?>(null) }
     var sazumi_note by remember { mutableStateOf("") }
-    var sazumi_match by remember { mutableStateOf(false) }
-    val sazumi_shot = remember { File(sazumi_context.cacheDir, "scan/code.jpg") }
-    val sazumi_target = remember { FileProvider.getUriForFile(sazumi_context, "com.sazumi.chatto.files", sazumi_shot) }
     LaunchedEffect(Unit) {
         try {
             sazumi_code = sazumi_engine.code(sazumi_id)
@@ -431,24 +428,6 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
             sazumi_note = explain(sazumi_error)
         }
     }
-    val sazumi_camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { sazumi_taken ->
-        if (sazumi_taken) sazumi_scope.launch {
-            val sazumi_bytes = withContext(Dispatchers.IO) {
-                val sazumi_bitmap = runCatching { Media.load(sazumi_context, sazumi_target, 1600) }.getOrNull()
-                sazumi_shot.delete()
-                sazumi_bitmap?.let(::readCode)
-            }
-            val sazumi_same = sazumi_bytes?.let { runCatching { sazumi_code?.scannableFingerprint?.compareTo(it) }.getOrNull() }
-            sazumi_match = sazumi_same == true
-            sazumi_note = when (sazumi_same) {
-                true -> "The codes match. This chat is private between you two."
-                false -> "The codes are different. Don’t share anything private until you find out why."
-                null -> "That photo has no Chatto code. Try again, closer and with more light."
-            }
-            if (sazumi_same != null) sazumi_engine.verify(sazumi_id, sazumi_same)
-        }
-    }
-    val sazumi_profile by remember { sazumi_engine.watchProfile() }.collectAsStateWithLifecycle(null)
     val sazumi_friend = sazumi_person?.sazumi_title ?: "your friend"
     Page("Security code", { sazumi_nav.back() }, sazumi_cards = true) {
         val sazumi_ready = sazumi_code
@@ -464,20 +443,12 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Box(Modifier.size(83.dp, 50.dp)) {
-                        Avatar(
-                            sazumi_engine.sazumi_me, sazumi_profile?.sazumi_name.orEmpty(), sazumi_profile?.sazumi_photo.orEmpty(), 44.dp, 15,
-                            Modifier.align(Alignment.CenterStart), sazumi_peach,
-                        )
-                        Box(Modifier.align(Alignment.CenterEnd).background(Color.White, CircleShape).padding(3.dp)) {
-                            Avatar(sazumi_id, sazumi_friend, sazumi_person?.sazumi_photo.orEmpty(), 44.dp, 15)
-                        }
-                    }
+                    BothFaces(sazumi_id, sazumi_friend, sazumi_person?.sazumi_photo.orEmpty())
                     Column(Modifier.weight(1f)) {
                         Txt("You and $sazumi_friend", sazumi_size = 16, sazumi_weight = 700, sazumi_lines = 1)
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             val sazumi_ink = if (sazumi_verified) sazumi_ok else sazumi_quiet
-                            Glyph(if (sazumi_verified) Icons.sazumi_shield else Icons.sazumi_lock, 14.dp, sazumi_color = sazumi_ink)
+                            Glyph(if (sazumi_verified) Icons.sazumi_verified else Icons.sazumi_lock, 16.dp,sazumi_color = sazumi_ink)
                             Txt(if (sazumi_verified) "Verified" else "Not verified yet", sazumi_size = 14, sazumi_color = sazumi_ink)
                         }
                     }
@@ -501,17 +472,13 @@ fun CodeScreen(sazumi_id: String, sazumi_nav: Nav) {
         Txt(
             sazumi_note.ifEmpty { "Compare this with $sazumi_friend’s phone. If both show the same numbers, nobody else can read your messages." },
             Modifier.fillMaxWidth().padding(8.dp, 2.dp, 8.dp, 0.dp), 14, if (sazumi_note.isEmpty()) 500 else 600,
-            if (sazumi_note.isEmpty()) sazumi_soft else if (sazumi_match) sazumi_ok else sazumi_wine, sazumi_align = TextAlign.Center,
+            if (sazumi_note.isEmpty()) sazumi_soft else sazumi_wine, sazumi_align = TextAlign.Center,
         )
         Spacer(Modifier.weight(1f))
         if (sazumi_ready != null) {
-            MainButton("Scan their code", sazumi_icon = Icons.sazumi_camera) {
-                sazumi_shot.parentFile?.mkdirs()
-                runCatching { sazumi_camera.launch(sazumi_target) }.onFailure { sazumi_note = "This phone has no camera app." }
-            }
+            MainButton("Scan their code", sazumi_icon = Icons.sazumi_camera) { sazumi_nav.go("scan:$sazumi_id") }
             val sazumi_verified = sazumi_person?.sazumi_verified == true
             SoftButton(if (sazumi_verified) "Remove verification" else "The numbers match", sazumi_color = sazumi_berry, sazumi_fill = Color.White) {
-                sazumi_note = ""
                 sazumi_engine.verify(sazumi_id, !sazumi_verified)
             }
         }

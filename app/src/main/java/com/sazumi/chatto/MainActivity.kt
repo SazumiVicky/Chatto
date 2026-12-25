@@ -172,6 +172,7 @@ private fun Screen(sazumi_screen: String, sazumi_nav: Nav) {
         "groupedit" -> GroupEditScreen(sazumi_id, sazumi_nav)
         "person" -> PersonScreen(sazumi_id, sazumi_nav)
         "code" -> CodeScreen(sazumi_id, sazumi_nav)
+        "scan" -> ScanScreen(sazumi_id, sazumi_nav)
         "story" -> StoryScreen(sazumi_id, sazumi_nav)
         "mystory" -> MyStoryScreen(sazumi_nav)
         "addstory" -> AddStoryScreen(sazumi_nav)

@@ -58,4 +58,4 @@ Every push to `main` runs the tests, builds the app and publishes a release.
 
 ## License
 
-Chatto is free software under the [GNU AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html). The emoji come from [Twemoji](https://github.com/jdecked/twemoji) and are used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Chatto is free software under the [GNU AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html).
