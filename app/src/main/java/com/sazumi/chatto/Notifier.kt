@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.media.AudioAttributes
 import android.os.Build
 import android.provider.Settings
@@ -17,6 +18,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person as NoticePerson
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.runBlocking
@@ -59,11 +63,14 @@ object Notifier {
         sazumi_context, 1, Intent(sazumi_context, CallReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    fun ring(sazumi_context: Context, sazumi_name: String, sazumi_id: String) {
+    suspend fun ring(sazumi_context: Context, sazumi_person: Person, sazumi_id: String) {
+        val sazumi_name = sazumi_person.sazumi_title
+        val sazumi_face = faceOf(sazumi_context, sazumi_person.sazumi_id, sazumi_name, sazumi_person.sazumi_photo)
         val sazumi_open = openCall(sazumi_context, "ring", "")
         val sazumi_notice = NotificationCompat.Builder(sazumi_context, sazumi_ring_channel)
             .setSmallIcon(R.drawable.icon_notice)
             .setColor(0xFFC2345F.toInt())
+            .setLargeIcon(sazumi_face)
             .setContentTitle(sazumi_name)
             .setContentText("Incoming voice call")
             .setCategory(NotificationCompat.CATEGORY_CALL)
@@ -74,7 +81,7 @@ object Notifier {
             .setFullScreenIntent(sazumi_open, true)
             .setStyle(
                 NotificationCompat.CallStyle.forIncomingCall(
-                    NoticePerson.Builder().setName(sazumi_name).setImportant(true).build(),
+                    NoticePerson.Builder().setName(sazumi_name).setIcon(IconCompat.createWithBitmap(sazumi_face)).setImportant(true).build(),
                     endCall(sazumi_context), openCall(sazumi_context, "answer", sazumi_id),
                 )
             )
@@ -107,7 +114,7 @@ object Notifier {
         else -> sazumi_text
     }
 
-    fun show(sazumi_context: Context, sazumi_engine: Engine, sazumi_messages: List<Message>) {
+    suspend fun show(sazumi_context: Context, sazumi_engine: Engine, sazumi_messages: List<Message>) {
         val sazumi_dao = sazumi_engine.sazumi_dao
         if (sazumi_dao.setting("notifications") == "0" || !allowed(sazumi_context)) return
         sazumi_messages.groupBy { it.sazumi_chat }.forEach { (sazumi_id, sazumi_group) ->
@@ -121,29 +128,56 @@ object Notifier {
                 sazumi_style.setConversationTitle(sazumi_chat.sazumi_name)
                 sazumi_style.setGroupConversation(true)
             }
-            sazumi_group.forEach {
-                val sazumi_name = sazumi_dao.person(it.sazumi_sender)?.sazumi_title ?: "New person"
+            val sazumi_hidden = sazumi_chat.sazumi_state == Chat.sazumi_request
+            val sazumi_faces = HashMap<String, Bitmap>()
+            for (sazumi_message in sazumi_group) {
+                val sazumi_sender = sazumi_message.sazumi_sender
+                val sazumi_person = sazumi_dao.person(sazumi_sender) ?: Person(sazumi_sender)
+                val sazumi_face = sazumi_faces.getOrPut(sazumi_sender) {
+                    faceOf(sazumi_context, sazumi_sender, sazumi_person.sazumi_title, sazumi_person.sazumi_photo, sazumi_hidden)
+                }
                 sazumi_style.addMessage(
-                    preview(it.sazumi_type, it.sazumi_text, it.sazumi_seconds),
-                    it.sazumi_at,
-                    NoticePerson.Builder().setName(sazumi_name).setKey(it.sazumi_sender).build(),
+                    preview(sazumi_message.sazumi_type, sazumi_message.sazumi_text, sazumi_message.sazumi_seconds),
+                    sazumi_message.sazumi_at,
+                    NoticePerson.Builder().setName(sazumi_person.sazumi_title).setKey(sazumi_sender)
+                        .setIcon(IconCompat.createWithBitmap(sazumi_face)).build(),
                 )
             }
-            post(sazumi_context, sazumi_chat, sazumi_style)
+            val sazumi_face = if (sazumi_chat.sazumi_group) {
+                faceOf(sazumi_context, sazumi_id, sazumi_chat.sazumi_name, sazumi_chat.sazumi_photo, sazumi_hidden)
+            } else {
+                sazumi_faces.getValue(sazumi_group.last().sazumi_sender)
+            }
+            val sazumi_title = if (sazumi_chat.sazumi_group) sazumi_chat.sazumi_name else sazumi_dao.person(sazumi_id)?.sazumi_title
+            if (sazumi_engine.sazumi_open_chat == sazumi_id) return@forEach
+            post(sazumi_context, sazumi_chat, sazumi_style, sazumi_face, sazumi_title.orEmpty().ifBlank { "Chat" })
         }
     }
 
-    private fun post(sazumi_context: Context, sazumi_chat: Chat, sazumi_style: NotificationCompat.MessagingStyle) {
+    private fun post(
+        sazumi_context: Context,
+        sazumi_chat: Chat,
+        sazumi_style: NotificationCompat.MessagingStyle,
+        sazumi_face: Bitmap,
+        sazumi_title: String,
+    ) {
         val sazumi_id = sazumi_chat.sazumi_id
+        val sazumi_intent = Intent(sazumi_context, MainActivity::class.java).setAction("open.$sazumi_id").putExtra(sazumi_chat_key, sazumi_id)
         val sazumi_open = PendingIntent.getActivity(
-            sazumi_context,
-            sazumi_id.hashCode(),
-            Intent(sazumi_context, MainActivity::class.java).setAction("open.$sazumi_id").putExtra(sazumi_chat_key, sazumi_id),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            sazumi_context, sazumi_id.hashCode(), sazumi_intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        runCatching {
+            ShortcutManagerCompat.pushDynamicShortcut(
+                sazumi_context,
+                ShortcutInfoCompat.Builder(sazumi_context, sazumi_id).setShortLabel(sazumi_title).setLongLived(true)
+                    .setIcon(IconCompat.createWithBitmap(sazumi_face)).setIntent(sazumi_intent).build(),
+            )
+        }
         val sazumi_builder = NotificationCompat.Builder(sazumi_context, sazumi_channel)
             .setSmallIcon(R.drawable.icon_notice)
             .setColor(0xFFC2345F.toInt())
+            .setLargeIcon(sazumi_face)
+            .setShortcutId(sazumi_id)
             .setStyle(sazumi_style)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -175,7 +209,15 @@ object Notifier {
 
     fun clear(sazumi_context: Context, sazumi_chat: String) = NotificationManagerCompat.from(sazumi_context).cancel(sazumi_chat, 1)
 
-    fun clearAll(sazumi_context: Context) = NotificationManagerCompat.from(sazumi_context).cancelAll()
+    fun forget(sazumi_context: Context, sazumi_chats: List<String>) {
+        runCatching { ShortcutManagerCompat.removeLongLivedShortcuts(sazumi_context, sazumi_chats) }
+    }
+
+    fun clearAll(sazumi_context: Context) {
+        NotificationManagerCompat.from(sazumi_context).cancelAll()
+        val sazumi_kinds = ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED
+        forget(sazumi_context, runCatching { ShortcutManagerCompat.getShortcuts(sazumi_context, sazumi_kinds).map { it.id } }.getOrDefault(emptyList()))
+    }
 }
 
 class ReplyReceiver : BroadcastReceiver() {

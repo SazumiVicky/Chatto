@@ -363,6 +363,9 @@ val sazumi_cats by lazy {
 
 private val sazumi_face_path = Regex("^[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg$")
 
+fun faceUrl(sazumi_photo: String) =
+    if (sazumi_face_path.matches(sazumi_photo)) "${BuildConfig.SAZUMI_SUPABASE_URL}/storage/v1/object/public/faces/$sazumi_photo" else null
+
 fun colorOf(sazumi_id: String) = sazumi_palette[Math.floorMod(sazumi_id.hashCode(), sazumi_palette.size)]
 
 fun initials(sazumi_name: String) = sazumi_name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
@@ -395,10 +398,8 @@ fun Avatar(
         )
         val sazumi_model: Any? = when {
             sazumi_hidden -> null
-            sazumi_face_path.matches(sazumi_photo) ->
-                "${BuildConfig.SAZUMI_SUPABASE_URL}/storage/v1/object/public/faces/$sazumi_photo"
             sazumi_photo.startsWith("{") -> remember(sazumi_photo) { decodeInfo(sazumi_photo) }
-            else -> null
+            else -> faceUrl(sazumi_photo)
         }
         if (sazumi_model != null) AsyncImage(sazumi_model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }

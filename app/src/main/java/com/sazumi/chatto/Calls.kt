@@ -95,7 +95,10 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
             work {
                 val sazumi_text = connect(sazumi_id).offer()
                 sazumi_engine.sendCall(sazumi_person, sazumi_id, "offer", sazumi_text)
-                delay(45_000)
+                repeat(15) {
+                    delay(3000)
+                    sazumi_engine.look()
+                }
                 close("No answer", "No answer", true)
             }
         }
@@ -183,7 +186,7 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
         val sazumi_call = CallNow(sazumi_id, sazumi_person, true, CallPhase.Ringing)
         sazumi_now.value = sazumi_call
         work {
-            Notifier.ring(sazumi_app, sazumi_engine.titleOf(sazumi_person), sazumi_id)
+            Notifier.ring(sazumi_app, sazumi_engine.personOf(sazumi_person), sazumi_id)
             delay(50_000)
             close("Missed call", "Missed call", false)
         }
@@ -202,7 +205,7 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
     }
 
     private suspend fun awaitTalking() {
-        delay(25_000)
+        delay(35_000)
         if (active()?.sazumi_phase == CallPhase.Connecting) close("Couldn’t connect", "Failed call", true)
     }
 
@@ -232,7 +235,8 @@ class Calls(private val sazumi_app: Application, private val sazumi_engine: Engi
                     close("Connection lost", "Failed call", true)
                 }
             }
-            PeerConnection.PeerConnectionState.FAILED -> close("Couldn’t connect", "Failed call", true)
+            PeerConnection.PeerConnectionState.FAILED ->
+                if (active()?.sazumi_phase == CallPhase.Talking) close("Connection lost", "Failed call", true)
             else -> Unit
         }
     }

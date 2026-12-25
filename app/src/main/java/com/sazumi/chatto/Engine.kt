@@ -320,7 +320,7 @@ class Engine(private val sazumi_app: Application) {
             sendReceipts()
             attempt { refresh(sazumi_dao.people().filter { it.sazumi_username.isEmpty() }.map { it.sazumi_id }) }
         } finally {
-            Notifier.show(sazumi_app, this, sazumi_news)
+            withContext(NonCancellable) { Notifier.show(sazumi_app, this@Engine, sazumi_news) }
         }
         sazumi_files.trySend(Unit)
         sazumi_out.trySend(Unit)
@@ -361,7 +361,9 @@ class Engine(private val sazumi_app: Application) {
             if (sazumi_new && sazumi_missed) Notifier.show(sazumi_app, this@Engine, listOf(sazumi_message))
         }
 
-    suspend fun titleOf(sazumi_person: String) = withContext(Dispatchers.IO) { sazumi_dao.person(sazumi_person)?.sazumi_title ?: "New person" }
+    suspend fun personOf(sazumi_person: String) = withContext(Dispatchers.IO) { sazumi_dao.person(sazumi_person) ?: Person(sazumi_person) }
+
+    fun look() = sazumi_in.trySend(Unit)
 
     suspend fun relay(): List<RelayRow> = withContext(Dispatchers.IO) {
         try {
@@ -959,6 +961,7 @@ class Engine(private val sazumi_app: Application) {
         sazumi_dao.messagesOf(sazumi_chat).forEach(::dropMessage)
         decodeInfo(sazumi_row.sazumi_photo)?.let { fileOf(it).delete() }
         sazumi_dao.dropChat(sazumi_chat)
+        Notifier.forget(sazumi_app, listOf(sazumi_chat))
         sazumi_dao.person(sazumi_chat)?.takeIf { it.sazumi_state == Person.sazumi_asking }
             ?.let { sazumi_dao.updatePerson(it.copy(sazumi_state = Person.sazumi_known)) }
     }

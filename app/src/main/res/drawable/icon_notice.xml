@@ -5,16 +5,27 @@
     android:viewportWidth="512"
     android:viewportHeight="512">
     <group
-        android:pivotX="256"
-        android:pivotY="257"
-        android:scaleX="1.45"
-        android:scaleY="1.45">
+        android:translateX="36"
+        android:translateY="-58">
         <path
             android:fillColor="#FFFFFF"
             android:fillType="evenOdd"
-            android:pathData="M126 122L206 170Q256 158 306 170L386 122L398 262C398 346 336 392 256 392C176 392 114 346 114 262ZM154 258A40 40 0 1 0 234 258A40 40 0 1 0 154 258ZM278 258A40 40 0 1 0 358 258A40 40 0 1 0 278 258Z"
-            android:strokeWidth="28"
-            android:strokeColor="#FFFFFF"
-            android:strokeLineJoin="round" />
+            android:pathData="M262 76H380A56 56 0 0 1 436 132V152A56 56 0 0 1 380 208H292L232 246L240 200A56 56 0 0 1 206 152V132A56 56 0 0 1 262 76ZM253 142A18 18 0 1 0 289 142A18 18 0 1 0 253 142ZM303 142A18 18 0 1 0 339 142A18 18 0 1 0 303 142ZM353 142A18 18 0 1 0 389 142A18 18 0 1 0 353 142Z" />
+        <group
+            android:pivotX="256"
+            android:pivotY="257"
+            android:rotation="22"
+            android:scaleX="1.14"
+            android:scaleY="1.14"
+            android:translateX="-80"
+            android:translateY="129">
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M126 122L206 170Q256 158 306 170L386 122L398 262C398 346 336 392 256 392C176 392 114 346 114 262ZM154 252A40 40 0 1 0 234 252A40 40 0 1 0 154 252ZM278 252A40 40 0 1 0 358 252A40 40 0 1 0 278 252Z"
+                android:strokeWidth="28"
+                android:strokeColor="#FFFFFF"
+                android:strokeLineJoin="round" />
+        </group>
     </group>
 </vector>
