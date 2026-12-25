@@ -3,4 +3,7 @@
     <cache-path
         name="scan"
         path="scan/" />
+    <cache-path
+        name="update"
+        path="update/" />
 </paths>

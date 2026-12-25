@@ -106,6 +106,7 @@ fun ChatsScreen(sazumi_nav: Nav) {
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().imePadding()) {
+            item("update") { UpdateCard(Modifier.padding(20.dp, 14.dp, 20.dp, 0.dp)) }
             item("stories") { StoryRow(sazumi_nav, sazumi_profile) }
             item("filters") {
                 Filters(sazumi_filter) {
@@ -151,19 +152,19 @@ fun ChatsScreen(sazumi_nav: Nav) {
                 }
             }
         }
-        BottomBar(sazumi_nav)
+        BottomBar(sazumi_nav, "chats")
     }
 }
 
 @Composable
-private fun BottomBar(sazumi_nav: Nav) = Column(Modifier.fillMaxWidth().background(Color.White)) {
+fun BottomBar(sazumi_nav: Nav, sazumi_tab: String) = Column(Modifier.fillMaxWidth().background(Color.White)) {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF3E3E3)))
     Row(
         Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp, 16.dp, 10.dp),
         Arrangement.SpaceEvenly,
         Alignment.CenterVertically,
     ) {
-        Tab(Icons.sazumi_chats, "Chats", sazumi_rose, "Selected") {}
+        Tab(Icons.sazumi_chats, "Chats", sazumi_tab == "chats") { sazumi_nav.home() }
         Row(
             Modifier.tap { sazumi_nav.go("new") }.clip(RoundedCornerShape(28.dp)).background(sazumi_coral)
                 .heightIn(min = 56.dp).padding(horizontal = 22.dp),
@@ -173,7 +174,7 @@ private fun BottomBar(sazumi_nav: Nav) = Column(Modifier.fillMaxWidth().backgrou
             Glyph(Icons.sazumi_plus, 22.dp)
             Txt("New chat", sazumi_weight = 800, sazumi_lines = 1)
         }
-        Tab(Icons.sazumi_person, "Profile", sazumi_plum, null) { sazumi_nav.go("profile") }
+        Tab(Icons.sazumi_phone, "Calls", sazumi_tab == "calls") { sazumi_nav.go("calls") }
     }
 }
 
@@ -181,17 +182,17 @@ private fun BottomBar(sazumi_nav: Nav) = Column(Modifier.fillMaxWidth().backgrou
 private fun Tab(
     sazumi_icon: androidx.compose.ui.graphics.vector.ImageVector,
     sazumi_text: String,
-    sazumi_color: Color,
-    sazumi_state: String?,
+    sazumi_on: Boolean,
     sazumi_action: () -> Unit,
 ) = Column(
-    Modifier.tap(sazumi_role = Role.Tab, sazumi_state = sazumi_state, sazumi_action = sazumi_action)
+    Modifier.tap(sazumi_role = Role.Tab, sazumi_state = if (sazumi_on) "Selected" else null, sazumi_action = sazumi_action)
         .widthIn(min = 72.dp).heightIn(min = 54.dp),
     Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     Alignment.CenterHorizontally,
 ) {
-    Glyph(sazumi_icon, 26.dp, sazumi_color = sazumi_color)
-    Txt(sazumi_text, sazumi_size = 13, sazumi_weight = 700, sazumi_color = sazumi_color, sazumi_lines = 1)
+    val sazumi_ink = if (sazumi_on) sazumi_rose else sazumi_plum
+    Glyph(sazumi_icon, 26.dp, sazumi_color = sazumi_ink)
+    Txt(sazumi_text, sazumi_size = 13, sazumi_weight = 700, sazumi_color = sazumi_ink, sazumi_lines = 1)
 }
 
 @Composable
@@ -298,7 +299,7 @@ private fun ChatLine(
     val sazumi_chat = sazumi_row.sazumi_chat
     val sazumi_request = sazumi_chat.sazumi_state == Chat.sazumi_request
     val sazumi_type = sazumi_row.sazumi_last_type
-    val sazumi_own = sazumi_type != null && sazumi_type != "notice" && sazumi_row.sazumi_last_sender == sazumi_me
+    val sazumi_own = sazumi_type != null && sazumi_type != "notice" && sazumi_type != "call" && sazumi_row.sazumi_last_sender == sazumi_me
     val sazumi_words = when {
         sazumi_typing -> "typing…"
         sazumi_type == null -> if (sazumi_request) "Wants to add you" else "Say hello"
@@ -307,7 +308,7 @@ private fun ChatLine(
                 .replace('\n', ' ')
             when {
                 sazumi_own -> "You: ${if (sazumi_type == "voice" || sazumi_type == "photo") sazumi_preview.replaceFirstChar { it.lowercase() } else sazumi_preview}"
-                sazumi_chat.sazumi_group && sazumi_type != "notice" -> "${sazumi_row.sazumi_last_name.orEmpty().ifEmpty { "New person" }}: $sazumi_preview"
+                sazumi_chat.sazumi_group && sazumi_type != "notice" && sazumi_type != "call" -> "${sazumi_row.sazumi_last_name.orEmpty().ifEmpty { "New person" }}: $sazumi_preview"
                 else -> sazumi_preview
             }
         }

@@ -2,6 +2,7 @@ package com.sazumi.chatto
 
 import android.content.Intent
 import android.graphics.Color as SystemColor
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class Nav(private val sazumi_stack: SnapshotStateList<String>) {
@@ -76,8 +78,17 @@ class MainActivity : ComponentActivity() {
             SystemBarStyle.light(SystemColor.TRANSPARENT, SystemColor.TRANSPARENT),
             SystemBarStyle.light(SystemColor.TRANSPARENT, SystemColor.TRANSPARENT),
         )
-        if (savedInstanceState == null) sazumi_wanted = intent.getStringExtra(Notifier.sazumi_chat_key).orEmpty()
         val sazumi_engine = (application as App).sazumi_engine
+        if (savedInstanceState == null) read(intent)
+        lifecycleScope.launch {
+            sazumi_engine.sazumi_calls.sazumi_now.collect {
+                if (Build.VERSION.SDK_INT >= 27) {
+                    val sazumi_live = it != null && it.sazumi_phase != CallPhase.Ended
+                    setShowWhenLocked(sazumi_live)
+                    setTurnScreenOn(sazumi_live)
+                }
+            }
+        }
         setContent {
             CompositionLocalProvider(LocalEngine provides sazumi_engine) {
                 Box(Modifier.fillMaxSize().background(Color.White), Alignment.TopCenter) {
@@ -89,7 +100,7 @@ class MainActivity : ComponentActivity() {
                             Stage.Restore -> RestoreScreen()
                             Stage.Profile -> EditScreen(null) {}
                             Stage.Elsewhere -> ElsewhereScreen()
-                            Stage.Home -> Home(sazumi_wanted) { sazumi_wanted = "" }
+                            Stage.Home -> CallFrame { Home(sazumi_wanted) { sazumi_wanted = "" } }
                         }
                     }
                 }
@@ -99,7 +110,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        sazumi_wanted = intent.getStringExtra(Notifier.sazumi_chat_key).orEmpty()
+        read(intent)
+    }
+
+    private fun read(sazumi_intent: Intent) {
+        sazumi_wanted = sazumi_intent.getStringExtra(Notifier.sazumi_chat_key).orEmpty()
+        val sazumi_answer = sazumi_intent.getStringExtra(Notifier.sazumi_answer_key).orEmpty()
+        if (sazumi_answer.isNotEmpty()) (application as App).sazumi_engine.sazumi_calls.sazumi_answering.value = sazumi_answer
     }
 }
 
@@ -139,6 +156,7 @@ private fun Screen(sazumi_screen: String, sazumi_nav: Nav) {
     val sazumi_id = sazumi_screen.substringAfter(':', "")
     when (sazumi_screen.substringBefore(':')) {
         "chats" -> ChatsScreen(sazumi_nav)
+        "calls" -> CallsScreen(sazumi_nav)
         "room" -> RoomScreen(sazumi_id, sazumi_nav)
         "profile" -> ProfileScreen(sazumi_nav)
         "edit" -> EditScreen(sazumi_nav) { sazumi_nav.back() }

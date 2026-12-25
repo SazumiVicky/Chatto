@@ -75,7 +75,8 @@ fun ProfileScreen(sazumi_nav: Nav) {
     var sazumi_problem by remember { mutableStateOf("") }
     var sazumi_ask by remember { mutableStateOf("") }
     var sazumi_busy by remember { mutableStateOf(false) }
-    val sazumi_shown = sazumi_pending ?: sazumi_profile?.sazumi_photo.orEmpty()
+    var sazumi_version by remember { mutableStateOf("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") }
+    val sazumi_shown = sazumi_pending ?:sazumi_profile?.sazumi_photo.orEmpty()
 
     fun change(sazumi_photo: String, sazumi_picture: ByteArray?) {
         val sazumi_row = sazumi_profile ?: return
@@ -145,6 +146,16 @@ fun ProfileScreen(sazumi_nav: Nav) {
                     SettingRow({ sazumi_nav.go("blocked") }, sazumi_text = "Blocked people") {
                         Txt("${sazumi_people.count { it.sazumi_blocked }}", sazumi_color = sazumi_quiet)
                     }
+                    SettingRow({
+                        if (sazumi_version != "Checking…") {
+                            sazumi_version = "Checking…"
+                            sazumi_scope.launch {
+                                sazumi_version = runCatching { sazumi_engine.sazumi_updates.check() }
+                                    .fold({ if (it) "New version" else "Up to date" }, { "No connection" })
+                            }
+                        }
+                    }, sazumi_text = "Check for updates") { Txt(sazumi_version, sazumi_color = sazumi_quiet) }
+                    UpdateCard(Modifier.padding(vertical = 12.dp))
                     SettingRow({ sazumi_ask = "delete" }, sazumi_text = "Delete account")
                 }
                 Spacer(Modifier.weight(1f).heightIn(min = 20.dp))

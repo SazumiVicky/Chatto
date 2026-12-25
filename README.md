@@ -1,6 +1,6 @@
 # Chatto
 
-Chatto is a simple chat app for Android with end-to-end encryption. Sign in with your email and a 6-digit code, find friends by username, and share messages, photos, voice messages and stories that disappear after 24 hours.
+Chatto is a simple chat app for Android with end-to-end encryption. Sign in with your email and a 6-digit code, find friends by username, call them, and share messages, photos, voice messages and stories that disappear after 24 hours.
 
 [![Download Chatto.apk](https://img.shields.io/badge/Download-Chatto.apk-C2345F?style=for-the-badge)](https://github.com/SazumiVicky/Chatto/releases/latest/download/Chatto.apk)
 
@@ -10,7 +10,7 @@ Chatto is a simple chat app for Android with end-to-end encryption. Sign in with
 2. Open `Chatto.apk` and allow installs from your browser when Android asks.
 3. Sign in with your email.
 
-New versions install over the old one and keep your chats.
+Chatto looks for new versions on GitHub when you open it. Tap Update to install one over the old app and keep your chats.
 
 ## What is stored where
 
@@ -26,6 +26,7 @@ There are limits you should know about.
 
 - The server can see who sends something to whom, and when.
 - Your profile and profile picture are not encrypted.
+- Call audio is encrypted between the two phones. Calls connect directly when they can, so the other person's phone can learn your IP address. A relay, if one is set up, sees both addresses but cannot listen.
 - Messages use [libsignal](https://github.com/signalapp/libsignal), but Chatto itself has not been audited by anyone outside the project.
 - One account works on one phone at a time. If you lose the phone and have no backup file, your chats are gone.
 
@@ -37,8 +38,9 @@ You need a free [Supabase](https://supabase.com) project and a fork of this repo
 2. Set up custom SMTP, then paste `email/otp.html` into the Confirm signup and Magic link email templates. Use a 6-digit code that lasts 600 seconds.
 3. In the Realtime settings, turn off public access.
 4. Deploy the `sweep` Edge Function and call it every 30 minutes with an `x-sazumi-key` header. Its value must match the `SAZUMI_HOOK_KEY` function secret.
-5. For instant notifications, create a Firebase project for `com.sazumi.chatto`, save its service account key as the `SAZUMI_FIREBASE` function secret, deploy the `push` function, and add a database webhook that calls it with the same header for every insert into `sazumi_envelopes`. Without this step, messages can arrive late while the app is closed.
-6. Add these GitHub Actions secrets.
+5. For instant notifications, create a Firebase project for `com.sazumi.chatto`, save its service account key as the `SAZUMI_FIREBASE` function secret, deploy the `push` function, and add a database webhook that calls it with the same header for every insert into `sazumi_envelopes`. Without this step, messages can arrive late and calls do not ring while the app is closed.
+6. For calls on networks that block direct connections, create a TURN key in Cloudflare Realtime, save its ID as `SAZUMI_TURN_ID` and its secret as `SAZUMI_TURN_SECRET` in the function secrets, then deploy the `turn` function with JWT verification turned off. The function checks the login itself.
+7. Add these GitHub Actions secrets.
 
 | Secret | Value |
 |---|---|

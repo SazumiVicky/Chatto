@@ -247,6 +247,9 @@ interface ChattoDao {
     @Query("SELECT * FROM Message WHERE sazumi_chat=:sazumi_chat ORDER BY sazumi_at DESC, rowid DESC LIMIT :sazumi_limit")
     fun watchRoom(sazumi_chat: String, sazumi_limit: Int): Flow<List<Message>>
 
+    @Query("SELECT * FROM Message WHERE sazumi_type='call' ORDER BY sazumi_at DESC LIMIT 200")
+    fun watchCalls(): Flow<List<Message>>
+
     @Query("SELECT * FROM Message WHERE sazumi_chat=:sazumi_chat")
     fun messagesOf(sazumi_chat: String): List<Message>
 

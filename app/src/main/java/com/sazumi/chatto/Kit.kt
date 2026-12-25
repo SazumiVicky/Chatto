@@ -255,6 +255,14 @@ object Icons {
         "M2.500 12C5 7.500 8.300 5.500 12 5.500S19 7.500 21.500 12C19 16.500 15.700 18.500 12 18.500S5 16.500 2.500 12Z",
         circle(12f, 12f, 3f),
     )
+    val sazumi_phone = icon(
+        2.1f,
+        "M5 4H9L11 9L8.500 10.500C9.500 13 11 14.500 13.500 15.500L15 13L20 15V19C20 20 19 21 18 21C10 20.500 3.500 14 3 6C3 5 4 4 5 4Z",
+    )
+    val sazumi_mic_off = icon(2.2f, "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M4 4l16 16")
+    val sazumi_speaker = icon(2.2f, "M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11")
+    val sazumi_bell = icon(2.2f, "M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.500h4")
+    val sazumi_bell_off = icon(2.2f, "M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20.500h4M4 4l16 16")
     val sazumi_up = icon(2.6f, "M6 15l6-6 6 6")
     val sazumi_mail = icon(
         1.9f,

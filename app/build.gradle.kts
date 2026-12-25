@@ -117,6 +117,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("org.signal:libsignal-android:0.110.0")
     implementation("org.signal:libsignal-client:0.110.0")
+    implementation("io.github.webrtc-sdk:android-prefixed-stripped:150.7871.10")
     implementation("com.google.firebase:firebase-messaging:26.0.3")
     implementation("com.google.zxing:core:3.6.0")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")

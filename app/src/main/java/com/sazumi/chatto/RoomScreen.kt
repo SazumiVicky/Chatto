@@ -120,15 +120,18 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
     val sazumi_by_id = remember(sazumi_list) { sazumi_list.associateBy { it.sazumi_id } }
     val sazumi_known = remember { HashSet<String>() }
     val sazumi_moving = remember { HashSet<String>() }
-    val sazumi_player = remember { VoicePlayer(sazumi_engine, sazumi_scope) }
+    var sazumi_problem by remember { mutableStateOf("") }
+    val sazumi_player = remember { VoicePlayer(sazumi_engine, sazumi_scope) { sazumi_problem = "This voice message can’t be played." } }
+    val sazumi_dial = rememberCall(sazumi_id)
     val sazumi_state = rememberLazyListState()
     var sazumi_reply by rememberSaveable { mutableStateOf("") }
     var sazumi_menu by remember { mutableStateOf(false) }
     var sazumi_picked by remember { mutableStateOf<Message?>(null) }
     var sazumi_photo by remember { mutableStateOf<SealedInfo?>(null) }
     var sazumi_ask by remember { mutableStateOf("") }
-    var sazumi_problem by remember { mutableStateOf("") }
     val sazumi_now_typing = sazumi_typing[sazumi_id]
+    val sazumi_can_call = sazumi_chat?.sazumi_group == false && sazumi_chat?.sazumi_state == Chat.sazumi_active &&
+        sazumi_person?.sazumi_state == Person.sazumi_friend && sazumi_person.sazumi_blocked == false
     val sazumi_title = if (sazumi_chat?.sazumi_group == true) sazumi_chat?.sazumi_name.orEmpty() else sazumi_person?.sazumi_title.orEmpty()
 
     if (sazumi_messages != null) {
@@ -202,6 +205,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         if (sazumi_note.isNotEmpty()) Txt(sazumi_note, sazumi_size = 14, sazumi_weight = 600, sazumi_line_height = 1.3f, sazumi_color = sazumi_ink, sazumi_lines = 1)
                     }
                 }
+                if (sazumi_can_call) IconButton(Icons.sazumi_phone, "Call $sazumi_title", sazumi_size = 25.dp, sazumi_action = sazumi_dial)
                 IconButton(Icons.sazumi_more, "More options") { sazumi_menu = true }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(sazumi_line))
@@ -229,7 +233,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                                 sazumi_loves.filter { it.sazumi_message == sazumi_message.sazumi_id }.map { it.sazumi_person },
                                 sazumi_me, sazumi_player, sazumi_chat?.sazumi_state == Chat.sazumi_request,
                                 sazumi_moving.remove(sazumi_message.sazumi_id),
-                                { sazumi_picked = sazumi_message }, { sazumi_photo = it },
+                                { sazumi_picked = sazumi_message }, { sazumi_photo = it }, { if (sazumi_can_call) sazumi_dial() },
                             )
                         }
                     }
@@ -271,7 +275,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         }, {
                             sazumi_engine.sendText(sazumi_id, it, sazumi_reply)
                             sazumi_reply = ""
-                        }) {
+                        }, { sazumi_problem = it }) {
                             sazumi_engine.sendVoice(sazumi_id, it, sazumi_reply)
                             sazumi_reply = ""
                         }
@@ -282,7 +286,8 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
         if (sazumi_menu) RoomMenu(sazumi_id, sazumi_chat, sazumi_person, sazumi_nav, { sazumi_menu = false }) { sazumi_ask = it }
         sazumi_picked?.let { sazumi_message ->
             val sazumi_loved = sazumi_loves.any { it.sazumi_message == sazumi_message.sazumi_id && it.sazumi_person == sazumi_me }
-            val sazumi_can = sazumi_chat?.sazumi_state == Chat.sazumi_active && sazumi_person?.sazumi_blocked != true
+            val sazumi_talk = sazumi_message.sazumi_type != "call"
+            val sazumi_can = sazumi_talk && sazumi_chat?.sazumi_state == Chat.sazumi_active && sazumi_person?.sazumi_blocked != true
             Sheet({ sazumi_picked = null }) {
                 if (sazumi_can) {
                     SettingRow({ sazumi_reply = sazumi_message.sazumi_id; sazumi_picked = null }, sazumi_text = "Reply")
@@ -291,7 +296,7 @@ fun RoomScreen(sazumi_id: String, sazumi_nav: Nav) {
                         sazumi_text = if (sazumi_loved) "Remove love" else "Love",
                     )
                 }
-                if (sazumi_message.sazumi_text.isNotEmpty()) {
+                if (sazumi_talk && sazumi_message.sazumi_text.isNotEmpty()) {
                     SettingRow({ copy(sazumi_context, sazumi_message.sazumi_text); sazumi_picked = null }, sazumi_text = "Copy")
                 }
                 SettingRow({
@@ -383,6 +388,7 @@ private fun ColumnScope.Bubble(
     sazumi_new: Boolean,
     sazumi_hold: () -> Unit,
     sazumi_open: (SealedInfo) -> Unit,
+    sazumi_dial: () -> Unit,
 ) {
     val sazumi_engine = LocalEngine.current
     val sazumi_haptic = LocalHapticFeedback.current
@@ -428,7 +434,10 @@ private fun ColumnScope.Bubble(
                         sazumi_haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         sazumi_hold()
                     },
-                    onClick = { if (sazumi_photo && sazumi_message.sazumi_local == 1 && sazumi_info != null) sazumi_open(sazumi_info) },
+                    onClick = {
+                        if (sazumi_photo && sazumi_message.sazumi_local == 1 && sazumi_info != null) sazumi_open(sazumi_info)
+                        if (sazumi_message.sazumi_type == "call") sazumi_dial()
+                    },
                 ),
         ) {
             if (sazumi_name.isNotEmpty()) Txt(sazumi_name, Modifier.padding(15.dp, 9.dp, 15.dp, if (sazumi_photo) 7.dp else 0.dp), 13, 700, sazumi_wine, sazumi_lines = 1)
@@ -460,6 +469,17 @@ private fun ColumnScope.Bubble(
                 "voice" -> Column(Modifier.padding(15.dp, 11.dp)) {
                     VoiceLine(sazumi_message, sazumi_player, sazumi_request)
                     Row(Modifier.align(Alignment.End), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) { Stamp(sazumi_message, sazumi_own, sazumi_faint) }
+                }
+                "call" -> Row(Modifier.padding(12.dp, 10.dp, 16.dp, 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    val sazumi_missed = !sazumi_own && sazumi_message.sazumi_text == "Missed call"
+                    Box(Modifier.size(44.dp).background(if (sazumi_missed) sazumi_berry else sazumi_plum, CircleShape), Alignment.Center) {
+                        Glyph(Icons.sazumi_phone, 21.dp, sazumi_color = Color.White)
+                    }
+                    Column {
+                        Txt(sazumi_message.sazumi_text, sazumi_weight = 700)
+                        val sazumi_length = if (sazumi_message.sazumi_seconds > 0) ", ${clock(sazumi_message.sazumi_seconds)}" else ""
+                        Txt(hourOf(sazumi_message.sazumi_at) + sazumi_length, sazumi_size = 13, sazumi_color = sazumi_faint)
+                    }
                 }
                 else -> Column(Modifier.padding(15.dp, if (sazumi_name.isNotEmpty() || sazumi_quote != null) 5.dp else 11.dp, 15.dp, 11.dp)) {
                     Txt(sazumi_message.sazumi_text)
@@ -696,6 +716,7 @@ private fun Composer(
     sazumi_chat: String,
     sazumi_add: () -> Unit,
     sazumi_send: (String) -> Unit,
+    sazumi_warn: (String) -> Unit,
     sazumi_voice: (Voice) -> Unit,
 ) {
     val sazumi_engine = LocalEngine.current
@@ -710,14 +731,26 @@ private fun Composer(
     var sazumi_drag by remember { mutableStateOf(0f) }
     var sazumi_sends by remember { mutableLongStateOf(0) }
     val sazumi_fly = remember { Animatable(1f) }
-    val sazumi_permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    var sazumi_free by remember { mutableStateOf(false) }
+    var sazumi_allowed by remember { mutableStateOf(false) }
+    val sazumi_permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) sazumi_allowed = true else sazumi_warn("Allow the microphone for Chatto in your phone settings to record.")
+    }
 
     fun begin(): Boolean {
         if (sazumi_context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             sazumi_permission.launch(Manifest.permission.RECORD_AUDIO)
             return false
         }
-        if (!sazumi_recorder.start()) return false
+        if (sazumi_engine.sazumi_calls.sazumi_now.value != null) {
+            sazumi_warn("You can record a voice message after your call.")
+            return false
+        }
+        if (!sazumi_recorder.start()) {
+            sazumi_warn("The microphone can’t be used right now. Close other apps that use it and try again.")
+            return false
+        }
+        sazumi_free = false
         sazumi_haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         sazumi_seconds = 0
         sazumi_drag = 0f
@@ -728,7 +761,19 @@ private fun Composer(
     fun end(sazumi_keep: Boolean) {
         if (!sazumi_recording) return
         sazumi_recording = false
-        if (sazumi_keep) sazumi_recorder.finish()?.let { sazumi_send_voice(it) } else sazumi_recorder.cancel()
+        if (!sazumi_keep) {
+            sazumi_recorder.cancel()
+            return
+        }
+        val sazumi_made = sazumi_recorder.finish()
+        if (sazumi_made != null) sazumi_send_voice(sazumi_made) else sazumi_warn("Nothing was recorded. Try again and speak a little longer.")
+    }
+
+    LaunchedEffect(sazumi_allowed) {
+        if (sazumi_allowed) {
+            sazumi_allowed = false
+            if (begin()) sazumi_free = true
+        }
     }
 
     LaunchedEffect(sazumi_sends) { if (sazumi_sends > 0) { sazumi_fly.snapTo(0f); sazumi_fly.animateTo(1f, tween(460)) } }
@@ -750,12 +795,14 @@ private fun Composer(
     ) {
         if (sazumi_recording) {
             Row(
-                Modifier.weight(1f).heightIn(min = 52.dp).background(sazumi_field, RoundedCornerShape(26.dp)).padding(horizontal = 18.dp),
+                Modifier.weight(1f).heightIn(min = 52.dp).background(sazumi_field, RoundedCornerShape(26.dp))
+                    .padding(start = if (sazumi_free) 4.dp else 18.dp, end = 18.dp),
                 Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
             ) {
+                if (sazumi_free) IconButton(Icons.sazumi_close, "Cancel recording", sazumi_size = 20.dp) { end(false) }
                 Box(Modifier.size(10.dp).background(sazumi_berry, CircleShape))
                 Txt(clock(sazumi_seconds), sazumi_weight = 700)
-                Txt("Slide to cancel", Modifier.weight(1f).graphicsLayer { translationX = sazumi_drag / 2 }, 15, sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center, sazumi_lines = 1)
+                Txt(if (sazumi_free) "Recording…" else "Slide to cancel", Modifier.weight(1f).graphicsLayer { translationX = sazumi_drag / 2 }, 15, sazumi_color = sazumi_quiet, sazumi_align = TextAlign.Center, sazumi_lines = 1)
             }
         } else {
             Box(Modifier.heightIn(min = 52.dp), Alignment.Center) {
@@ -785,12 +832,19 @@ private fun Composer(
             Box(
                 Modifier.size(52.dp).semantics {
                     contentDescription = if (sazumi_recording) "Send voice message" else "Record voice message"
-                    onClick { if (sazumi_recording) end(true) else begin(); true }
+                    onClick {
+                        if (sazumi_recording) end(true) else if (begin()) sazumi_free = true
+                        true
+                    }
                 }.pointerInput(Unit) {
                     val sazumi_limit = 100.dp.toPx()
                     awaitEachGesture {
                         val sazumi_down = awaitFirstDown()
                         sazumi_down.consume()
+                        if (sazumi_recording) {
+                            end(true)
+                            return@awaitEachGesture
+                        }
                         if (!begin()) return@awaitEachGesture
                         var sazumi_keep = false
                         while (true) {
@@ -800,6 +854,11 @@ private fun Composer(
                             sazumi_drag = minOf(0f, sazumi_finger.position.x - sazumi_down.position.x)
                             if (sazumi_drag < -sazumi_limit) break
                             if (!sazumi_finger.pressed) {
+                                if (sazumi_finger.uptimeMillis - sazumi_down.uptimeMillis < 400) {
+                                    sazumi_free = true
+                                    sazumi_drag = 0f
+                                    return@awaitEachGesture
+                                }
                                 sazumi_keep = true
                                 break
                             }
@@ -812,7 +871,8 @@ private fun Composer(
                 }.clip(CircleShape).background(sazumi_berry),
                 Alignment.Center,
             ) {
-                Glyph(Icons.sazumi_mic, 26.dp, Modifier.graphicsLayer { alpha = ((sazumi_fly.value - .43f) / .2f).coerceIn(0f, 1f) }, Color.White)
+                if (sazumi_recording && sazumi_free) Glyph(Icons.sazumi_send, 26.dp, sazumi_color = Color.White)
+                else Glyph(Icons.sazumi_mic, 26.dp, Modifier.graphicsLayer { alpha = ((sazumi_fly.value - .43f) / .2f).coerceIn(0f, 1f) }, Color.White)
                 Glyph(
                     Icons.sazumi_send, 26.dp,
                     Modifier.graphicsLayer {

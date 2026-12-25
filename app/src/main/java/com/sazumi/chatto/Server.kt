@@ -34,6 +34,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -85,6 +87,16 @@ data class PushRow(@SerialName("user_id") val sazumi_user: String, @SerialName("
 
 @Serializable
 data class BlockRow(@SerialName("owner") val sazumi_owner: String, @SerialName("target") val sazumi_target: String)
+
+@Serializable
+data class RelayRow(
+    @SerialName("urls") val sazumi_urls: List<String>,
+    @SerialName("username") val sazumi_username: String = "",
+    @SerialName("credential") val sazumi_credential: String = "",
+)
+
+@Serializable
+data class RelayReply(@SerialName("iceServers") val sazumi_servers: List<RelayRow>)
 
 class SignedOut : Exception()
 
@@ -276,6 +288,22 @@ class Server(sazumi_dao: ChattoDao) {
 
     suspend fun deleteSealed(sazumi_paths: List<String>) {
         sazumi_client.storage.from("sealed").delete(sazumi_paths)
+    }
+
+    fun relay(): List<RelayRow> {
+        val sazumi_token = sazumi_client.auth.currentSessionOrNull()?.accessToken ?: throw SignedOut()
+        val sazumi_connection = URL("${BuildConfig.SAZUMI_SUPABASE_URL}/functions/v1/turn").openConnection() as HttpURLConnection
+        try {
+            sazumi_connection.connectTimeout = 3000
+            sazumi_connection.readTimeout = 4000
+            sazumi_connection.setRequestProperty("Authorization", "Bearer $sazumi_token")
+            sazumi_connection.setRequestProperty("apikey", BuildConfig.SAZUMI_SUPABASE_KEY)
+            if (sazumi_connection.responseCode != 200) throw IOException("No relay")
+            val sazumi_text = sazumi_connection.inputStream.use { it.readBytes().decodeToString() }
+            return sazumi_json.decodeFromString(RelayReply.serializer(), sazumi_text).sazumi_servers
+        } finally {
+            sazumi_connection.disconnect()
+        }
     }
 
     suspend fun uploadFace(sazumi_me: String, sazumi_bytes: ByteArray): String {

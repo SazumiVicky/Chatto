@@ -86,6 +86,9 @@ class Engine(private val sazumi_app: Application) {
     private val sazumi_network = MutableStateFlow(false)
     private val sazumi_restart = MutableStateFlow(0)
     private val sazumi_typed = HashMap<String, Long>()
+    private val sazumi_call_news = ArrayList<Pair<String, Payload>>()
+    val sazumi_calls = Calls(sazumi_app, this)
+    val sazumi_updates = Updates(sazumi_app)
 
     val sazumi_stage = MutableStateFlow(Stage.Loading)
     val sazumi_online = MutableStateFlow<Set<String>>(emptySet())
@@ -150,6 +153,7 @@ class Engine(private val sazumi_app: Application) {
             override fun onStart(owner: LifecycleOwner) {
                 sazumi_front.value = true
                 sazumi_in.trySend(Unit)
+                act { attempt { sazumi_updates.checkSometimes() } }
             }
 
             override fun onStop(owner: LifecycleOwner) {
@@ -305,19 +309,69 @@ class Engine(private val sazumi_app: Application) {
         sazumi_server.fresh()
         if (!ownsAccount()) return@withLock
         val sazumi_news = ArrayList<Message>()
-        while (true) {
-            val sazumi_rows = sazumi_server.inbox(sazumi_me)
-            if (sazumi_rows.isEmpty()) break
-            sazumi_rows.forEach { open(it)?.let(sazumi_news::add) }
-            sazumi_server.finish(sazumi_rows.map { it.sazumi_id })
+        try {
+            while (true) {
+                val sazumi_rows = sazumi_server.inbox(sazumi_me)
+                if (sazumi_rows.isEmpty()) break
+                sazumi_rows.forEach { open(it)?.let(sazumi_news::add) }
+                takeCalls()
+                sazumi_server.finish(sazumi_rows.map { it.sazumi_id })
+            }
+            sendReceipts()
+            attempt { refresh(sazumi_dao.people().filter { it.sazumi_username.isEmpty() }.map { it.sazumi_id }) }
+        } finally {
+            Notifier.show(sazumi_app, this, sazumi_news)
         }
-        sendReceipts()
-        attempt { refresh(sazumi_dao.people().filter { it.sazumi_username.isEmpty() }.map { it.sazumi_id }) }
-        Notifier.show(sazumi_app, this, sazumi_news)
         sazumi_files.trySend(Unit)
         sazumi_out.trySend(Unit)
         attempt { registerPush() }
         attempt { upkeep() }
+    }
+
+    private fun takeCalls() {
+        val sazumi_all = sazumi_call_news.toList()
+        sazumi_call_news.clear()
+        val sazumi_over = sazumi_all.filter { it.second.sazumi_kind == "end" }.map { it.second.sazumi_target }
+        sazumi_all.forEach { (sazumi_sender, sazumi_payload) ->
+            val sazumi_person = sazumi_dao.person(sazumi_sender) ?: return@forEach
+            if (sazumi_person.sazumi_state != Person.sazumi_friend || sazumi_person.sazumi_blocked) return@forEach
+            sazumi_calls.take(sazumi_sender, sazumi_payload, sazumi_payload.sazumi_target in sazumi_over)
+        }
+    }
+
+    suspend fun sendCall(sazumi_person: String, sazumi_id: String, sazumi_kind: String, sazumi_text: String = "") =
+        withContext(Dispatchers.IO) {
+            val sazumi_payload = Payload(newId(), "call", "", now(), sazumi_text, sazumi_target = sazumi_id, sazumi_kind = sazumi_kind)
+            tx { queue(sazumi_person, sazumi_payload, sazumi_kind != "offer") }
+            flush()
+        }
+
+    suspend fun logCall(sazumi_id: String, sazumi_person: String, sazumi_incoming: Boolean, sazumi_text: String, sazumi_seconds: Int): Unit =
+        withContext(Dispatchers.IO) {
+            val sazumi_missed = sazumi_incoming && sazumi_text == "Missed call"
+            val sazumi_message = Message(
+                sazumi_id, sazumi_person, if (sazumi_incoming) sazumi_person else sazumi_me, "call", sazumi_text,
+                sazumi_seconds = sazumi_seconds, sazumi_at = now(),
+                sazumi_status = if (sazumi_missed) Status.sazumi_delivered else Status.sazumi_seen,
+            )
+            val sazumi_new = tx {
+                sazumi_dao.addChat(Chat(sazumi_person, sazumi_at = now()))
+                sazumi_dao.addMessage(sazumi_message) >= 0
+            }
+            if (sazumi_new && sazumi_missed) Notifier.show(sazumi_app, this@Engine, listOf(sazumi_message))
+        }
+
+    suspend fun titleOf(sazumi_person: String) = withContext(Dispatchers.IO) { sazumi_dao.person(sazumi_person)?.sazumi_title ?: "New person" }
+
+    suspend fun relay(): List<RelayRow> = withContext(Dispatchers.IO) {
+        try {
+            sazumi_server.fresh()
+            sazumi_server.relay()
+        } catch (sazumi_error: CancellationException) {
+            throw sazumi_error
+        } catch (sazumi_error: Exception) {
+            listOf(RelayRow(listOf("stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302")))
+        }
     }
 
     private suspend fun open(sazumi_row: EnvelopeIn): Message? {
@@ -349,6 +403,7 @@ class Engine(private val sazumi_app: Application) {
             "story_delete" -> sazumi_dao.story(sazumi_payload.sazumi_target)
                 ?.takeIf { it.sazumi_owner == sazumi_sender }?.let(::dropStory)
             "group" -> takeGroup(sazumi_sender, sazumi_payload)
+            "call" -> if (isUuid(sazumi_payload.sazumi_target)) sazumi_call_news += sazumi_sender to sazumi_payload
             "resend" -> sazumi_dao.outboxOf(sazumi_payload.sazumi_target)?.takeIf {
                 it.sazumi_recipient == sazumi_sender && it.sazumi_state == 1 && !it.sazumi_again &&
                     decode(it.sazumi_body)?.sazumi_type != "resend"
@@ -1103,8 +1158,8 @@ class Engine(private val sazumi_app: Application) {
 
     private suspend fun stayConnected() {
         combine(
-            combine(sazumi_front, sazumi_network, sazumi_stage) { sazumi_a, sazumi_b, sazumi_c ->
-                sazumi_a && sazumi_b && sazumi_c == Stage.Home
+            combine(sazumi_front, sazumi_network, sazumi_stage, sazumi_calls.sazumi_now) { sazumi_a, sazumi_b, sazumi_c, sazumi_d ->
+                (sazumi_a || sazumi_d != null) && sazumi_b && sazumi_c == Stage.Home
             }.distinctUntilChanged(),
             watchSwitch("online").distinctUntilChanged(),
             sazumi_restart,
@@ -1241,6 +1296,7 @@ class Engine(private val sazumi_app: Application) {
     }
 
     suspend fun logOut() = withContext(Dispatchers.IO) {
+        sazumi_calls.hangUp()
         withTimeoutOrNull(8000) {
             attempt { sazumi_server.fresh(); sazumi_server.dropPush(sazumi_me) }
             attempt { sazumi_server.signOut() }

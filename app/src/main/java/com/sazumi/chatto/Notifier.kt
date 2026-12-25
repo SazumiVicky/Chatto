@@ -1,6 +1,7 @@
 package com.sazumi.chatto
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,7 +9,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person as NoticePerson
@@ -21,18 +24,86 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 object Notifier {
     private const val sazumi_channel = "messages"
+    private const val sazumi_ring_channel = "calls"
+    private const val sazumi_talk_channel = "talking"
     const val sazumi_chat_key = "chat"
     const val sazumi_reply_key = "reply"
+    const val sazumi_answer_key = "answer"
 
     fun prepare(sazumi_context: Context) {
-        sazumi_context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(sazumi_channel, "Messages", NotificationManager.IMPORTANCE_HIGH)
+        sazumi_context.getSystemService(NotificationManager::class.java).createNotificationChannels(
+            listOf(
+                NotificationChannel(sazumi_channel, "Messages", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(sazumi_ring_channel, "Incoming calls", NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(
+                        Settings.System.DEFAULT_RINGTONE_URI,
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                    )
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 800, 700, 800, 700)
+                },
+                NotificationChannel(sazumi_talk_channel, "Ongoing calls", NotificationManager.IMPORTANCE_LOW),
+            )
         )
     }
+
+    private fun openCall(sazumi_context: Context, sazumi_action: String, sazumi_answer: String) = PendingIntent.getActivity(
+        sazumi_context,
+        sazumi_action.hashCode(),
+        Intent(sazumi_context, MainActivity::class.java).setAction(sazumi_action).putExtra(sazumi_answer_key, sazumi_answer),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun endCall(sazumi_context: Context) = PendingIntent.getBroadcast(
+        sazumi_context, 1, Intent(sazumi_context, CallReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    fun ring(sazumi_context: Context, sazumi_name: String, sazumi_id: String) {
+        val sazumi_open = openCall(sazumi_context, "ring", "")
+        val sazumi_notice = NotificationCompat.Builder(sazumi_context, sazumi_ring_channel)
+            .setSmallIcon(R.drawable.icon_notice)
+            .setColor(0xFFC2345F.toInt())
+            .setContentTitle(sazumi_name)
+            .setContentText("Incoming voice call")
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setOngoing(true)
+            .setTimeoutAfter(50_000)
+            .setContentIntent(sazumi_open)
+            .setFullScreenIntent(sazumi_open, true)
+            .setStyle(
+                NotificationCompat.CallStyle.forIncomingCall(
+                    NoticePerson.Builder().setName(sazumi_name).setImportant(true).build(),
+                    endCall(sazumi_context), openCall(sazumi_context, "answer", sazumi_id),
+                )
+            )
+            .build()
+        sazumi_notice.flags = sazumi_notice.flags or Notification.FLAG_INSISTENT
+        try {
+            NotificationManagerCompat.from(sazumi_context).notify("call", 2, sazumi_notice)
+        } catch (sazumi_error: SecurityException) {
+            return
+        }
+    }
+
+    fun hush(sazumi_context: Context) = NotificationManagerCompat.from(sazumi_context).cancel("call", 2)
+
+    fun talking(sazumi_context: Context): Notification = NotificationCompat.Builder(sazumi_context, sazumi_talk_channel)
+        .setSmallIcon(R.drawable.icon_notice)
+        .setColor(0xFFC2345F.toInt())
+        .setContentTitle("Voice call")
+        .setContentText("Tap to go back to your call")
+        .setCategory(NotificationCompat.CATEGORY_CALL)
+        .setOngoing(true)
+        .setContentIntent(openCall(sazumi_context, "talk", ""))
+        .addAction(R.drawable.icon_notice, "End call", endCall(sazumi_context))
+        .build()
 
     fun preview(sazumi_type: String, sazumi_text: String, sazumi_seconds: Int) = when (sazumi_type) {
         "photo" -> "Photo"
         "voice" -> "Voice message, ${clock(sazumi_seconds)}"
+        "call" -> if (sazumi_seconds > 0) "Voice call, ${clock(sazumi_seconds)}" else sazumi_text
         else -> sazumi_text
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.AudioAttributes
 import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -145,7 +146,11 @@ private class MemorySource(private val sazumi_bytes: ByteArray) : MediaDataSourc
     override fun close() = Unit
 }
 
-class VoicePlayer(private val sazumi_engine: Engine, private val sazumi_scope: CoroutineScope) {
+class VoicePlayer(
+    private val sazumi_engine: Engine,
+    private val sazumi_scope: CoroutineScope,
+    private val sazumi_failed: () -> Unit,
+) {
     private var sazumi_player: MediaPlayer? = null
     private var sazumi_job: Job? = null
     var sazumi_message by mutableStateOf("")
@@ -174,12 +179,17 @@ class VoicePlayer(private val sazumi_engine: Engine, private val sazumi_scope: C
             val sazumi_new = withContext(Dispatchers.IO) {
                 val sazumi_made = MediaPlayer()
                 runCatching {
+                    sazumi_made.setAudioAttributes(
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+                    )
                     sazumi_made.setDataSource(MemorySource(sazumi_engine.plainOf(sazumi_info)))
                     sazumi_made.prepare()
                 }.onFailure { sazumi_made.release() }.map { sazumi_made }.getOrNull()
             }
             if (sazumi_new == null) {
                 sazumi_message = ""
+                sazumi_failed()
                 return@launch
             }
             sazumi_player = sazumi_new
