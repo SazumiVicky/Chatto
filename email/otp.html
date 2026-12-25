@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Your Chatto code</title>
+<style>
+@media (max-width:480px){
+.page{padding:0 0 28px!important}
+.hero{border-radius:0 0 32px 32px!important;padding:26px 20px 0!important}
+.title{font-size:29px!important}
+.code{font-size:46px!important;letter-spacing:6px!important;text-indent:6px!important;padding:26px 4px!important}
+.text{padding-left:24px!important;padding-right:24px!important}
+}
+@media (max-width:340px){
+.code{font-size:38px!important;letter-spacing:4px!important;text-indent:4px!important}
+}
+</style>
+</head>
+<body style="margin:0;padding:0;background:#FFFFFF;">
+<div style="display:none;max-height:0;overflow:hidden;">{{ .Token }} is your Chatto code. It works for 10 minutes.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF;">
+<tr><td align="center" class="page" style="padding:32px 20px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;font-family:'Plus Jakarta Sans','Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#3A1730;">
+<tr><td class="hero" align="center" style="background:#FFB59C;border-radius:32px;padding:30px 28px 0;">
+<div style="font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-0.5px;">Chatto</div>
+<h1 class="title" style="margin:22px 0 0;font-size:34px;line-height:1.15;font-weight:800;letter-spacing:-1.2px;">Your sign-in code</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:22px;"><tr><td class="code" align="center" style="background:#FFFFFF;border-radius:28px;padding:30px 8px;font-size:58px;line-height:1;font-weight:800;letter-spacing:10px;text-indent:10px;white-space:nowrap;color:#B82F58;">{{ .Token }}</td></tr></table>
+<img src="https://raw.githubusercontent.com/SazumiVicky/Chatto/main/email/chatto-cat.png" width="504" alt="" style="display:block;width:100%;max-width:504px;height:auto;border:0;">
+</td></tr>
+<tr><td class="text" align="center" style="padding:28px 28px 0;font-size:18px;line-height:1.5;">Type it in the app within <strong style="white-space:nowrap;">10 minutes</strong>.</td></tr>
+<tr><td class="text" align="center" style="padding:10px 28px 0;font-size:16px;line-height:1.55;color:#5E4354;">Never share this code. Didn’t ask for it? Ignore this email.</td></tr>
+<tr><td align="center" style="padding:28px 28px 0;font-size:14px;line-height:1.5;color:#6F5466;">Chatto by PT Sazumi Cloud Inc.</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
